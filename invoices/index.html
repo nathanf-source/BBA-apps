@@ -1,0 +1,1620 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta name="theme-color" content="#FBF6EF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Invoices">
+<script>window.SA_APP="invoices";</script>
+<script src="standalone.js"></script>
+<title>BroomesBox Invoices</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: yellow invoice-header band as the app bar; builder = form column + live paper preview; log, payroll and settings as plain working tables. */
+:root{
+  --bg:#FAF8F0; --surface:#FFFFFF; --sunk:#F3F0E3; --ink:#1E1C16; --muted:#6B6656; --line:#E4DFCC;
+  --accent:#F3D503; --accent-2:#E2C400; --accent-ink:#1E1C16; --gold:#866B05;
+  --paid:#256B40; --paid-bg:#E2F0E6; --due:#8A5300; --due-bg:#FCEFD2; --danger:#A8261D; --danger-bg:#FBE7E5;
+  --paper:#FFFFFF; --paper-ink:#111111; --paper-dim:#444444; --paper-gray:#888888; --paper-line:#DDDDDD; --paper-th:#F5F5F5; --paper-y:#D4B800; --paper-y2:#B8A000;
+  --shadow:0 1px 2px rgba(40,34,10,.06),0 8px 24px rgba(40,34,10,.08);
+  --f-display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --f-body:"Public Sans","Helvetica Neue",Arial,system-ui,sans-serif;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15140F; --surface:#1F1D17; --sunk:#29261E; --ink:#F2EFE4; --muted:#A8A290; --line:#38352B;
+  --accent:#F3D503; --accent-2:#D9BD00; --accent-ink:#1E1C16; --gold:#E6CB45;
+  --paid:#86D7A2; --paid-bg:#1D3225; --due:#F4C66D; --due-bg:#3A2D12; --danger:#FF8C82; --danger-bg:#3D1C19;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#15140F; --surface:#1F1D17; --sunk:#29261E; --ink:#F2EFE4; --muted:#A8A290; --line:#38352B;
+  --accent:#F3D503; --accent-2:#D9BD00; --accent-ink:#1E1C16; --gold:#E6CB45;
+  --paid:#86D7A2; --paid-bg:#1D3225; --due:#F4C66D; --due-bg:#3A2D12; --danger:#FF8C82; --danger-bg:#3D1C19;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35); color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--accent)}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--accent);color:var(--accent-ink);border-bottom:1px solid rgba(0,0,0,.08)}
+.bar .wrap{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding-block:12px}
+.brand{display:flex;align-items:baseline;gap:8px;margin-right:auto}
+.brand h1{font-size:20px;font-weight:700}
+.brand span{font-size:12px;opacity:.7;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;background:rgba(0,0,0,.08);padding:3px;border-radius:18px}
+.tabs button{border:0;background:transparent;color:var(--accent-ink);padding:7px 13px;border-radius:999px;font-weight:600;cursor:pointer;font-size:13px}
+.tabs button[aria-selected="true"]{background:var(--accent-ink);color:var(--accent)}
+
+main{padding-block:22px 60px}
+.notice{border:1px solid var(--line);background:var(--sunk);border-radius:var(--r);padding:12px 14px;margin-bottom:16px;color:var(--muted)}
+.notice strong{color:var(--ink)}
+.warn{border:1px solid var(--due);background:var(--due-bg);color:var(--due);border-radius:8px;padding:10px 12px;font-weight:600;font-size:13px}
+
+.build{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:24px;align-items:start}
+@media (max-width:1020px){.build{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;min-width:0}
+.panel-h{display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;margin-bottom:12px;flex-wrap:wrap}
+.panel-h h2{font-size:18px}.panel-h h3{font-size:15px}
+.hint{color:var(--muted);font-size:12.5px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label,.lbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+input[type=text],input[type=number],input[type=date],input[type=month],input[type=time],select,textarea{
+  width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
+textarea{resize:vertical;min-height:58px}
+.editing{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:var(--due-bg);color:var(--due);padding:3px 9px;border-radius:999px}
+
+.cal{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px;margin-bottom:12px;border:1px dashed var(--line);border-radius:8px;background:var(--sunk)}
+.cal.drag{border-color:var(--gold);background:color-mix(in srgb,var(--accent) 18%,var(--sunk))}
+.cal .hint{flex:1 1 220px}
+.cal details{flex-basis:100%;font-size:12.5px;color:var(--muted)}
+.cal summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.cal ol{margin:6px 0 0;padding-left:18px}
+.calmonth{margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.calmonth table.mt{min-width:520px}
+.calmonth td,.calmonth th{padding:8px 10px}
+.calon{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--paid);background:var(--paid-bg);padding:3px 10px;border-radius:999px}
+
+.loc{border-top:1px solid var(--line);padding-block:10px}
+.loc:first-child{border-top:0;padding-top:0}
+.loc-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-bottom:6px}
+.loc-h strong{font-size:14px}
+.loc-h .meta{color:var(--muted);font-size:12.5px}
+.loc-h .sum{margin-left:auto;font-weight:700}
+.loc-h .tall{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex-basis:100%}
+.loc-h .tall select{width:auto;padding:4px 8px}
+.ses{display:grid;grid-template-columns:minmax(0,1fr) 84px 44px;align-items:center;gap:8px;padding:3px 0}
+.ses.team{grid-template-columns:minmax(0,1fr) minmax(0,160px) 76px 36px}
+@media (max-width:560px){.ses.team{grid-template-columns:minmax(0,1fr) 76px 36px}.ses.team .tsel{grid-column:1/-1;grid-row:2;margin-left:24px;width:calc(100% - 24px)}}
+.ses label{display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0;flex-wrap:wrap}
+.ses label .d{white-space:nowrap}
+.ses.off .d{color:var(--muted);text-decoration:line-through}
+.ses .qty{padding:5px 8px;text-align:right}
+.ses .tsel{padding:5px 8px;font-size:13px}
+.ses .u{color:var(--muted);font-size:12px}
+.hol{font-size:11px;font-weight:600;background:var(--due-bg);color:var(--due);padding:1px 7px;border-radius:999px;white-space:nowrap}
+.hol.cal1{background:var(--paid-bg);color:var(--paid)}
+.addrow{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+/* compact locations: one line each, with a month calendar to tick days */
+.lochead{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;padding:4px 0;cursor:pointer;color:inherit}
+.lochead .nm{font-weight:700;font-size:14px}
+.lochead .sm{display:block;color:var(--muted);font-size:12.5px;margin-top:1px;overflow-wrap:anywhere}
+.lochead .tt{margin-left:auto;font-weight:700;white-space:nowrap;padding-left:6px}
+.lochead .ic{flex:none;width:36px;height:36px;border-radius:9px;border:1px solid var(--line);display:grid;place-items:center;background:var(--surface)}
+.lochead .ic svg{width:18px;height:18px}
+.lochead[aria-expanded="true"] .ic{background:var(--accent);border-color:var(--accent-2);color:var(--accent-ink)}
+.calwrap{padding:8px 0 4px}
+.mcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:420px}
+.mcal .dn{font-size:10.5px;color:var(--muted);text-align:center;font-weight:700;padding-bottom:2px}
+.cd{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:13px;cursor:pointer;padding:2px 0;line-height:1.15;color:var(--ink);position:relative}
+.cd i{font-style:normal;font-size:10.5px;font-weight:700}
+.cd.sched{border:1.5px dashed var(--gold)}
+.cd.on{background:var(--accent);border:1px solid var(--accent-2);color:var(--accent-ink);font-weight:700}
+.cd.hol::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--danger)}
+.cd.blank{visibility:hidden}
+.calbar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px}
+.calbar .hint{margin-right:auto}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.qchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;padding:3px 5px 3px 9px;font-size:12.5px;background:var(--bg);white-space:nowrap}
+.qchip input{width:58px;padding:4px 6px;text-align:right}
+.qchip .u{color:var(--muted)}
+.addrow input{max-width:170px}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--gold);flex:none}
+
+.extra{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) 76px 96px 32px;gap:8px;align-items:end;padding-block:6px;border-top:1px dashed var(--line)}
+.extra:first-child{border-top:0}
+@media (max-width:640px){.extra{grid-template-columns:1fr 1fr}.extra .x{justify-self:end}}
+.travel{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;background:var(--sunk);border-radius:8px}
+.field label.travel{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:var(--ink)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--gold)}
+.btn.primary{background:var(--accent);border-color:var(--accent-2);color:var(--accent-ink)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.ghost{background:transparent}
+.btn.small{padding:5px 10px;font-size:12.5px}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:18px;line-height:1;padding:6px;border-radius:6px}
+.x:hover{color:var(--danger);background:var(--danger-bg)}
+
+.actions{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:3}
+.actions .tot{margin-right:auto;display:flex;flex-direction:column}
+.actions .tot b{font-family:var(--f-display);font-size:22px;line-height:1.1}
+.confirm{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--due-bg);color:var(--due);padding:8px 10px;border-radius:8px;font-weight:600}
+.confirm span{margin-right:auto}
+
+.split{display:flex;flex-direction:column;gap:6px}
+.split .r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.split .r:last-child{border-bottom:0}
+.split .r.keep{font-weight:700;border-top:1px solid var(--line);border-bottom:0;padding-top:8px;margin-top:2px}
+.split .r .sub{display:block}
+
+.preview{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px)}
+@media (max-width:1020px){.preview{position:static}.actions{position:static}}
+.preview .lbl{display:block;margin-bottom:8px}
+.paper{container-type:inline-size;background:var(--paper);color:var(--paper-ink);border-radius:4px;box-shadow:var(--shadow);aspect-ratio:8.5/11;max-width:100%;overflow:hidden;font-family:Helvetica,Arial,sans-serif;position:relative;--pt:calc(100cqw / 612)}
+.pp-head{display:grid;grid-template-columns:62% 38%;height:calc(var(--pt)*130)}
+.pp-head .l{background:var(--paper-y);padding:calc(var(--pt)*30) calc(var(--pt)*36) 0}
+.pp-head .r{background:var(--paper-y2);padding:calc(var(--pt)*32) calc(var(--pt)*18) 0}
+.pp-t1{font-weight:700;font-size:calc(var(--pt)*22);line-height:1}
+.pp-t2{font-size:calc(var(--pt)*11);margin-top:calc(var(--pt)*5)}
+.pp-t3{font-size:calc(var(--pt)*9);margin-top:calc(var(--pt)*3)}
+.pp-amt{font-weight:700;font-size:calc(var(--pt)*28);margin-top:calc(var(--pt)*10);line-height:1}
+.pp-s{font-size:calc(var(--pt)*9)}
+.pp-body{padding:calc(var(--pt)*32) calc(var(--pt)*36) 0}
+.pp-bill{display:flex;justify-content:space-between;gap:10px}
+.pp-small{font-size:calc(var(--pt)*7);color:var(--paper-gray)}
+.pp-org{font-weight:700;font-size:calc(var(--pt)*10);margin-top:calc(var(--pt)*4)}
+.pp-meta{display:grid;grid-template-columns:auto auto;gap:calc(var(--pt)*3) calc(var(--pt)*5);font-size:calc(var(--pt)*8.5)}
+.pp-meta b{text-align:right}
+.pp-table{margin-top:calc(var(--pt)*18);font-size:calc(var(--pt)*9)}
+.pp-th,.pp-tr{display:grid;grid-template-columns:1fr calc(var(--pt)*80) calc(var(--pt)*97) calc(var(--pt)*103)}
+.pp-th{background:var(--paper-th);color:var(--paper-gray);font-weight:700;font-size:calc(var(--pt)*7.5);padding:calc(var(--pt)*4) calc(var(--pt)*4)}
+.pp-th span:not(:first-child),.pp-tr span:not(:first-child){text-align:right}
+.pp-tr{padding:calc(var(--pt)*10) calc(var(--pt)*4) calc(var(--pt)*8);border-bottom:calc(var(--pt)*.6) solid var(--paper-line)}
+.pp-tr b{display:block;font-size:calc(var(--pt)*9)}
+.pp-tr i{display:block;font-style:normal;color:var(--paper-dim);font-size:calc(var(--pt)*8);margin-top:calc(var(--pt)*3);max-width:calc(var(--pt)*240)}
+.pp-tot{margin-left:auto;width:calc(var(--pt)*186);margin-top:calc(var(--pt)*14);font-size:calc(var(--pt)*10);font-weight:700}
+.pp-tot div{display:flex;justify-content:space-between;border-top:calc(var(--pt)*.75) solid #AAAAAA;padding:calc(var(--pt)*4) 0 calc(var(--pt)*6)}
+.pp-notes{margin-top:calc(var(--pt)*22);font-size:calc(var(--pt)*8);color:var(--paper-dim);line-height:1.38}
+.pp-notes b{display:block;color:var(--paper-ink);font-size:calc(var(--pt)*9);margin-bottom:calc(var(--pt)*3)}
+.pp-foot{position:absolute;left:calc(var(--pt)*36);right:calc(var(--pt)*36);bottom:calc(var(--pt)*36);border-top:calc(var(--pt)*.6) solid var(--paper-line);padding-top:calc(var(--pt)*10);display:flex;justify-content:space-between;font-size:calc(var(--pt)*8);line-height:1.4;background:var(--paper)}
+.pp-foot b{font-size:calc(var(--pt)*9)}
+.pp-foot .r{width:calc(var(--pt)*176)}
+.pp-line{position:absolute;bottom:calc(var(--pt)*20);left:0;right:0;text-align:center;font-size:calc(var(--pt)*7);color:var(--paper-gray)}
+.pp-empty{display:grid;place-items:center;height:100%;color:var(--paper-gray);font-size:calc(var(--pt)*12);padding:calc(var(--pt)*40);text-align:center}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.stat b{display:block;font-family:var(--f-display);font-size:26px;line-height:1.15;margin-top:4px}
+.stat.due b{color:var(--due)}
+.stat.good b{color:var(--paid)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.toolbar .grow{margin-right:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:7px 12px;font-weight:600;cursor:pointer;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--sunk);font-weight:700}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+td.acts{text-align:right;white-space:nowrap}
+td.acts .btn{margin-left:4px}
+tr.detail td{background:var(--bg);color:var(--muted);font-size:13px;padding-block:6px}
+tr.detail td:first-child{padding-left:28px}
+tr.foot td{background:var(--sunk);font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:4px 10px;font-weight:700;font-size:12px;cursor:pointer}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.paid{background:var(--paid-bg);color:var(--paid)}
+.pill.unpaid{background:var(--due-bg);color:var(--due)}
+.sub{color:var(--muted);font-size:12px}
+.rowconfirm td{background:var(--danger-bg);color:var(--danger);font-weight:600}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+
+.clients{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:760px){.clients{grid-template-columns:minmax(0,1fr)}}
+.clist{display:flex;flex-direction:column;gap:4px}
+.clist button{text-align:left;border:1px solid transparent;background:transparent;padding:9px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.clist button:hover{background:var(--surface);border-color:var(--line)}
+.clist button[aria-current="true"]{background:var(--surface);border-color:var(--gold);font-weight:700}
+.clist .sub{font-weight:400;white-space:nowrap}
+.lrow{display:grid;grid-template-columns:minmax(0,1.3fr) 84px 124px 124px 76px 86px 32px;gap:8px;align-items:end;padding-block:8px;border-top:1px dashed var(--line)}
+.lrow.team{grid-template-columns:minmax(0,1.2fr) 80px 118px 118px 70px 84px minmax(0,1fr) 32px}
+.lrow:first-of-type{border-top:0}
+@media (max-width:1100px){.lrow,.lrow.team{grid-template-columns:1fr 1fr 1fr}.lrow .x{justify-self:end}}
+.rates{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:6px 12px;align-items:center}
+.rates .lname{min-width:0}
+.rates .lname .sub{display:block}
+.section-gap{margin-top:20px}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 72px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;box-shadow:var(--shadow);z-index:20;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:no-preference){.toast{animation:pop .18s ease-out}@keyframes pop{from{transform:translate(-50%,-6px);opacity:0}}}
+</style>
+<style id="apple-look">
+/* Clean Apple look for the app. The invoice paper preview keeps its own yellow brand colours. */
+:root{--bg:#F2F2F7; --surface:#FFFFFF; --sunk:#F2F2F7; --fill:rgba(118,118,128,.12); --ink:#000000; --muted:#8A8A8E; --line:rgba(60,60,67,.16);
+  --accent:#007AFF; --accent-2:#007AFF; --accent-ink:#FFFFFF; --gold:#007AFF;
+  --paid:#248A3D; --paid-bg:rgba(52,199,89,.16); --due:#C93400; --due-bg:rgba(255,149,0,.16); --danger:#FF3B30; --danger-bg:rgba(255,59,48,.12);
+  --shadow:0 1px 3px rgba(0,0,0,.05),0 10px 30px rgba(0,0,0,.07); color-scheme:light;
+  --f-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",system-ui,sans-serif;
+  --f-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif; --r:14px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#000000; --surface:#1C1C1E; --sunk:#2C2C2E; --fill:rgba(118,118,128,.24); --ink:#FFFFFF; --muted:#8D8D93; --line:rgba(84,84,88,.55);
+  --accent:#0A84FF; --accent-2:#0A84FF; --accent-ink:#FFFFFF; --gold:#0A84FF;
+  --paid:#30D158; --paid-bg:rgba(48,209,88,.18); --due:#FF9F0A; --due-bg:rgba(255,159,10,.18); --danger:#FF453A; --danger-bg:rgba(255,69,58,.18);
+  --shadow:0 1px 3px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.4); color-scheme:dark;}}
+:root[data-theme="dark"]{--bg:#000000; --surface:#1C1C1E; --sunk:#2C2C2E; --fill:rgba(118,118,128,.24); --ink:#FFFFFF; --muted:#8D8D93; --line:rgba(84,84,88,.55);
+  --accent:#0A84FF; --accent-2:#0A84FF; --accent-ink:#FFFFFF; --gold:#0A84FF;
+  --paid:#30D158; --paid-bg:rgba(48,209,88,.18); --due:#FF9F0A; --due-bg:rgba(255,159,10,.18); --danger:#FF453A; --danger-bg:rgba(255,69,58,.18);
+  --shadow:0 1px 3px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.4); color-scheme:dark;}
+body{font-size:15px;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+body::before{background:color-mix(in srgb,var(--bg) 85%,transparent)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+h1,h2,h3{letter-spacing:-.01em}
+
+.bar{background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  color:var(--ink);border-bottom:.5px solid var(--line)}
+.brand h1{font-size:22px;font-weight:700}
+.brand span{color:var(--muted);opacity:1;font-weight:500;letter-spacing:0;text-transform:none;font-size:13px}
+.tabs,.seg{background:var(--fill);border:0;border-radius:9px;padding:2px;gap:2px}
+.tabs button,.seg button{color:var(--ink);border-radius:7px;font-weight:500;padding:6px 12px;font-size:13px}
+.tabs button[aria-selected="true"],.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;
+  box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+
+.panel,.stat,.tablewrap,.notice{border:0;border-radius:14px}
+.notice{background:var(--surface)}
+.panel-h h2{font-size:22px;font-weight:700}
+.panel-h h3{font-size:17px;font-weight:600}
+.field label,.lbl{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--muted)}
+input[type=text],input[type=number],input[type=date],input[type=month],input[type=time],select,textarea{
+  background:var(--sunk);border:0;border-radius:10px;padding:9px 12px}
+input:focus,select:focus,textarea:focus{border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+input[type=checkbox]{accent-color:var(--accent)}
+
+.btn{border:0;background:var(--fill);color:var(--accent);border-radius:10px;font-weight:600}
+.btn:hover{border-color:transparent;filter:brightness(.96)}
+.btn.primary{background:var(--accent);color:#fff;border:0}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--danger)}
+.x:hover{background:var(--danger-bg)}
+.actions{border:0;border-radius:16px;background:color-mix(in srgb,var(--surface) 86%,transparent);
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.actions .tot b,.stat b{font-weight:700;letter-spacing:-.02em}
+.stat.good b{color:var(--paid)}
+.confirm{border-radius:10px}
+.warn{border:0;border-radius:10px}
+.editing{border-radius:6px}
+
+th{background:var(--surface);text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:var(--muted)}
+th,td{border-bottom:.5px solid var(--line)}
+tr.foot td{background:var(--sunk)}
+.pill{font-weight:600}
+.clist button{border:0;border-radius:10px}
+.clist button[aria-current="true"]{background:var(--surface);border:0;color:var(--accent);font-weight:600}
+.clist button:hover{background:var(--surface)}
+
+.cal{border:0;background:var(--sunk);border-radius:12px}
+.cal.drag{background:color-mix(in srgb,var(--accent) 12%,var(--sunk))}
+.calon{border-radius:6px}
+.loc{border-top:.5px solid var(--line)}
+.lochead .ic{border:0;background:var(--sunk);color:var(--accent)}
+.lochead[aria-expanded="true"] .ic{background:var(--accent);color:#fff;border:0}
+.lochead .tt{font-weight:600}
+.cd{border:0;background:var(--sunk);border-radius:10px;font-weight:500}
+.cd.sched{border:0;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent)}
+.cd.on{background:var(--accent);color:#fff;border:0;font-weight:700}
+.cd.hol::after{background:var(--danger)}
+.qchip{border:0;background:var(--sunk);border-radius:10px}
+.qchip input{background:var(--surface)}
+.travel{background:var(--sunk);border-radius:10px}
+.extra{border-top:.5px solid var(--line)}
+.hol{border-radius:6px}
+.tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;white-space:nowrap}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tabs button[aria-selected="true"],:root:not([data-theme="light"]) .seg button[aria-pressed="true"]{background:#636366}}
+:root[data-theme="dark"] .tabs button[aria-selected="true"],:root[data-theme="dark"] .seg button[aria-pressed="true"]{background:#636366}
+.toast{background:rgba(30,30,32,.88);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;border-radius:14px;font-weight:500}
+.preview .paper{border-radius:6px}
+</style>
+<style id="cream-look">
+/* Warm cream, magazine-style look (blend of minimal black & white and soft & friendly). */
+:root,:root:not([data-theme="light"]){--bg:#FBF6EF;--surface:#FFFDF9;--sunk:#F5EDE3;--fill:#F2E8DC;--ink:#1F1A17;--muted:#8A7F76;--line:#E6DACC;
+ --accent:#D9775F;--accent-2:#D9775F;--accent-ink:#fff;--gold:#1F1A17;--paid:#3F7A5A;--paid-bg:#E3EFE6;--due:#A8562F;--due-bg:#F8E4D6;color-scheme:light}
+body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--ink)}
+h1,h2,h3{font-family:"Didot","Bodoni 72","Playfair Display",Georgia,serif;font-weight:400;letter-spacing:-.01em}
+body::before{background:#FBF6EF}
+.bar{background:#FBF6EF;border-bottom:1px solid var(--line);backdrop-filter:none}
+.brand h1{font-size:28px;font-weight:400;font-style:italic}
+.brand span{text-transform:uppercase;letter-spacing:.2em;font-size:10px;color:var(--muted)}
+.tabs{background:transparent;padding:0;gap:18px}
+.tabs button{border-radius:0;padding:6px 0;text-transform:uppercase;letter-spacing:.14em;font-size:11px;color:var(--muted);background:transparent}
+.tabs button[aria-selected="true"]{background:transparent;color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+.panel,.stat,.tablewrap,.notice{border:0!important;border-radius:24px;background:var(--surface);box-shadow:0 10px 30px rgba(120,90,60,.07)}
+.panel-h h2{font-size:32px}
+.panel-h h3{font-size:22px}
+.field label,.lbl{text-transform:uppercase;letter-spacing:.14em;font-size:10px;color:var(--muted)}
+input,select{border:0!important;border-radius:14px!important;background:var(--sunk)!important;color:var(--ink)!important}
+.btn{border:1px solid var(--ink)!important;border-radius:99px;background:transparent;color:var(--ink);text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:600}
+.btn.primary{background:var(--ink);color:#FBF6EF}
+.btn.ghost{border-color:transparent!important}
+.cal{background:var(--sunk);border-radius:18px}
+.cd{border-radius:14px;background:var(--sunk);color:var(--ink);box-shadow:none;font-weight:500}
+.cd.on{background:var(--accent);color:#fff}
+.cd.sched{box-shadow:inset 0 0 0 1.5px #E7B3A3}
+.cd.hol::after{background:var(--accent)}
+.lochead .nm{font-family:"Didot","Bodoni 72",Georgia,serif;font-size:19px;font-weight:400}
+.lochead .ic{border-radius:14px;background:var(--sunk);color:var(--ink)}
+.lochead[aria-expanded="true"] .ic{background:var(--ink);color:#FBF6EF}
+.qchip{border-radius:14px;background:var(--sunk)}
+.qchip input{background:var(--surface)!important}
+.actions{border-radius:24px;background:rgba(255,253,249,.94);box-shadow:0 12px 30px rgba(120,90,60,.12)}
+.actions .tot b{font-family:"Didot","Bodoni 72",Georgia,serif;font-weight:400;font-size:30px}
+.pill.paid{background:var(--paid-bg);color:var(--paid)}
+.stat b{font-family:"Didot","Bodoni 72",Georgia,serif;font-weight:400}
+.paper{border-radius:10px;box-shadow:0 20px 50px rgba(120,90,60,.15)}
+.seg{background:var(--sunk);border-radius:99px;padding:3px}
+.seg button{border-radius:99px;text-transform:uppercase;letter-spacing:.12em;font-size:10.5px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#FBF6EF;box-shadow:none}
+.clist button[aria-current="true"]{color:var(--accent)}
+th{background:var(--surface);text-transform:uppercase;letter-spacing:.12em;font-size:10px}
+.toast{background:rgba(31,26,23,.92)}
+:focus-visible{outline-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+</style>
+
+<header class="bar"><div class="wrap">
+  <div class="brand"><h1>BroomesBox Invoices</h1><span>Internal</span></div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-build" data-tab="build" aria-selected="true">New invoice</button>
+    <button role="tab" id="tab-log" data-tab="log" aria-selected="false">Invoice log</button>
+    <button role="tab" id="tab-income" data-tab="income" aria-selected="false">All income</button>
+    <button role="tab" id="tab-pay" data-tab="pay" aria-selected="false" data-team>Payroll</button>
+    <button role="tab" id="tab-team" data-tab="team" aria-selected="false" data-team>Team</button>
+    <button role="tab" id="tab-clients" data-tab="clients" aria-selected="false">Clients &amp; rates</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div id="status" class="notice">Loading your clients and invoices…</div>
+
+  <section id="v-build" class="build">
+    <div class="col">
+      <div class="panel">
+        <div class="panel-h"><h2 id="build-title">New invoice</h2><span id="editing" hidden></span></div>
+        <div class="grid">
+          <div class="field"><label for="f-client">Client</label><select id="f-client"></select></div>
+          <div class="field"><label for="f-period">Month</label><input type="month" id="f-period"></div>
+          <div class="field"><label for="f-number">Invoice #</label><input type="number" id="f-number" min="1" step="1"></div>
+          <div class="field"><label for="f-date">Invoice date</label><input type="date" id="f-date"></div>
+          <div class="field"><label for="f-due">Payment due</label><input type="date" id="f-due"></div>
+        </div>
+      </div>
+      <div class="panel" id="ses-panel">
+        <div class="panel-h"><h3 id="ses-title">Classes this month</h3><p class="hint" id="ses-hint">Untick anything that didn't happen. Ontario holidays start unticked.</p></div>
+        <div class="cal" id="cal-box">
+          <label class="btn small" for="cal-file">Import from calendar</label>
+          <input type="file" id="cal-file" class="vh" accept=".ics,.zip,text/calendar,application/zip">
+          <span class="hint" id="cal-status">Drop in your Google Calendar export (.ics or .zip) and only the classes on your calendar stay ticked.</span>
+          <details><summary>How to export from Google Calendar</summary>
+            <ol><li>On a computer, open Google Calendar and click the gear, then <b>Settings</b>.</li>
+            <li>Choose <b>Import &amp; export</b>, then <b>Export</b>. A .zip file downloads.</li>
+            <li>Drop that .zip here as it is. Delete cancelled classes from your calendar first so they don't count.</li></ol>
+          </details>
+        </div>
+        <div id="cal-month" class="calmonth" hidden></div>
+        <div id="sessions"></div>
+        <div id="travel-wrap"></div>
+      </div>
+      <div class="panel" id="pay-panel" data-team>
+        <div class="panel-h"><h3>Team pay for this invoice</h3><p class="hint">Not shown to the school.</p></div>
+        <div id="pay-split" class="split"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h3>Extra lines</h3><p class="hint">Mileage, a gig, a one-off charge. Use a negative price for a credit.</p></div>
+        <div id="extras"></div>
+        <button class="btn small" id="add-extra" type="button">+ Add a line</button>
+      </div>
+      <div class="actions">
+        <div class="tot"><span class="lbl">Amount due</span><b id="a-total">$0.00</b></div>
+        <button class="btn ghost" id="b-reset" type="button">Start over</button>
+        <button class="btn" id="b-download" type="button">Download PDF</button>
+        <button class="btn primary" id="b-save" type="button">Save to log</button>
+        <div id="confirm" class="confirm" hidden></div>
+      </div>
+    </div>
+    <div class="preview">
+      <span class="lbl">Preview</span>
+      <div id="paper" class="paper"></div>
+    </div>
+  </section>
+
+  <section id="v-log" hidden>
+    <div class="stats">
+      <div class="stat due"><span class="lbl">Outstanding</span><b id="s-out">$0.00</b><span class="sub" id="s-out-n">No unpaid invoices</span></div>
+      <div class="stat"><span class="lbl" id="s-paid-l">Paid this year</span><b id="s-paid">$0.00</b><span class="sub" id="s-paid-n"></span></div>
+      <div class="stat"><span class="lbl">Invoiced this year</span><b id="s-all">$0.00</b><span class="sub" id="s-all-n"></span></div>
+    </div>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Filter" id="seg-log">
+        <button data-f="all" aria-pressed="true">All</button>
+        <button data-f="unpaid" aria-pressed="false">Unpaid</button>
+        <button data-f="paid" aria-pressed="false">Paid</button>
+      </div>
+      <select id="f-logclient" style="max-width:220px" aria-label="Client filter"></select>
+    </div>
+    <div class="tablewrap"><table>
+      <thead id="log-head"></thead>
+      <tbody id="log"></tbody>
+    </table></div>
+  </section>
+
+  <section id="v-pay" hidden data-team>
+    <div class="toolbar">
+      <div class="field grow" style="max-width:200px"><label for="p-period">Month</label><input type="month" id="p-period"></div>
+      <button class="btn" id="p-csv" type="button">Download CSV</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="lbl">Billed to schools</span><b id="p-billed">$0.00</b><span class="sub" id="p-billed-n"></span></div>
+      <div class="stat due"><span class="lbl">Team pay</span><b id="p-team">$0.00</b><span class="sub" id="p-team-n"></span></div>
+      <div class="stat good"><span class="lbl">Company keeps</span><b id="p-keep">$0.00</b><span class="sub" id="p-keep-n"></span></div>
+    </div>
+    <div id="p-warn" class="warn" hidden style="margin-bottom:12px"></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Teacher</th><th class="num">Classes</th><th class="num">Hours</th><th class="num">Class pay</th><th class="num">Gas &amp; toll</th><th class="num">Total pay</th></tr></thead>
+      <tbody id="p-body"></tbody>
+    </table></div>
+    <p class="hint" style="margin-top:10px">Payroll counts invoices saved to the log for this month. Each class is paid at the teacher's rate when the invoice was saved.</p>
+  </section>
+
+  <section id="v-team" hidden data-team>
+    <div class="clients">
+      <div>
+        <div class="clist" id="tlist"></div>
+        <button class="btn small" id="t-add" type="button" style="margin-top:10px">+ Add teacher</button>
+      </div>
+      <div class="panel" id="teditor"></div>
+    </div>
+  </section>
+
+  <section id="v-income" hidden>
+    <div class="toolbar">
+      <div class="field grow" style="max-width:140px"><label for="i-year">Year</label><select id="i-year"></select></div>
+      <button class="btn" id="i-csv" type="button">Download CSV</button>
+    </div>
+    <div class="stats">
+      <div class="stat good"><span class="lbl">All income</span><b id="i-total">$0.00</b><span class="sub" id="i-total-n"></span></div>
+      <div class="stat"><span class="lbl">From invoices</span><b id="i-inv">$0.00</b><span class="sub" id="i-inv-n"></span></div>
+      <div class="stat"><span class="lbl">Without an invoice</span><b id="i-other">$0.00</b><span class="sub" id="i-other-n"></span></div>
+    </div>
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-h"><h3>Add income without an invoice</h3><p class="hint">Card sales, a cash gig, a one-off e-transfer.</p></div>
+      <div class="grid">
+        <div class="field"><label for="n-date">Date received</label><input type="date" id="n-date"></div>
+        <div class="field"><label for="n-stream">Income stream</label><input type="text" id="n-stream" list="n-streams" placeholder="e.g. Card sales" autocomplete="off"><datalist id="n-streams"></datalist></div>
+        <div class="field"><label for="n-desc">What for</label><input type="text" id="n-desc" placeholder="e.g. Charizard PSA 9 on eBay"></div>
+        <div class="field"><label for="n-amount">Amount (CAD)</label><input type="number" id="n-amount" step="0.01" min="0" placeholder="0.00"></div>
+        <div class="field"><label for="n-method">How you were paid</label><select id="n-method"><option>E-transfer</option><option>Cash</option><option>Cheque</option><option>Card or PayPal</option><option>Direct deposit</option><option>Other</option></select></div>
+      </div>
+      <div style="margin-top:12px"><button class="btn primary" type="button" id="n-save">Add income</button></div>
+    </div>
+    <div class="panel-h"><h3>By income stream</h3><p class="hint">Invoices count in the year they're dated. Other income counts on the day you got it.</p></div>
+    <div class="tablewrap" style="margin-bottom:16px"><table>
+      <thead><tr><th>Stream</th><th class="num">Invoiced</th><th class="num">Not paid yet</th><th class="num">Without invoice</th><th class="num">Total</th></tr></thead>
+      <tbody id="i-streams"></tbody>
+    </table></div>
+    <div class="panel-h"><h3>Income without an invoice</h3></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Date</th><th>Stream</th><th>What for</th><th>Paid by</th><th class="num">Amount</th><th></th></tr></thead>
+      <tbody id="i-list"></tbody>
+    </table></div>
+  </section>
+
+  <section id="v-clients" hidden>
+    <div class="clients">
+      <div>
+        <div class="clist" id="clist"></div>
+        <button class="btn small" id="c-add" type="button" style="margin-top:10px">+ Add client</button>
+      </div>
+      <div class="col">
+        <div class="panel" id="ceditor"></div>
+        <div class="panel" id="beditor"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+
+<script src="jspdf.umd.min.js"></script>
+<script src="fflate.js"></script>
+<script>
+(() => {
+"use strict";
+const TEAM = false;
+const DEFAULT_BIZ = {company:"BroomesBoxAudio", address1:"", address2:"", address3:"Canada", phone:"", dueDays:14, firstNumber:1, travelTo:"teacher"};
+const UNIT = {hour:{one:"hour",many:"hours",short:"hrs",per:"hr"}, student:{one:"student",many:"students",short:"stu",per:"student"}, service:{one:"service",many:"services",short:"svc",per:"service"}};
+const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DAYS_LONG = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+const S = {db:null, dl:null, live:false, clients:[], invoices:[], teachers:[], biz:{...DEFAULT_BIZ}, tab:"build", draft:null, logFilter:"all", logClient:"",
+  delConfirm:null, cSel:null, cEdit:null, cDelConfirm:false, tSel:null, tEdit:null, tDelConfirm:false, cal:null, payPeriod:null};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+const sum = a => a.reduce((t, n) => t + (+n || 0), 0);
+const money = n => (n < 0 ? "-$" : "$") + Math.abs(r2(n)).toLocaleString("en-CA", {minimumFractionDigits:2, maximumFractionDigits:2});
+const fq = n => String(r2(n));
+const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "—";
+if (!TEAM) document.querySelectorAll("[data-team]").forEach(el => el.remove());
+
+/* ---------- dates ---------- */
+const pad = n => String(n).padStart(2, "0");
+const iso = (y, m, d) => { const t = new Date(Date.UTC(y, m, d)); return `${t.getUTCFullYear()}-${pad(t.getUTCMonth()+1)}-${pad(t.getUTCDate())}`; };
+const P = s => { const [y, m, d] = s.split("-").map(Number); return {y, m:m-1, d}; };
+const utc = s => { const {y, m, d} = P(s); return Date.UTC(y, m, d); };
+const dow = s => new Date(utc(s)).getUTCDay();
+const addDays = (s, n) => { const {y, m, d} = P(s); return iso(y, m, d + n); };
+const dayDiff = (a, b) => Math.round((utc(a) - utc(b)) / 86400000);
+const dim = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+const longDate = s => { if (!s) return ""; const {y, m, d} = P(s); return `${MONTHS[m]} ${d}, ${y}`; };
+const shortDate = s => { const {m, d} = P(s); return `${MON[m]} ${d}`; };
+const todayISO = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; };
+const periodLabel = p => { if (!p) return ""; const [y, m] = p.split("-").map(Number); return `${MONTHS[m-1]} ${y}`; };
+const periodRange = p => { const [y, m] = p.split("-").map(Number); return [iso(y, m-1, 1), iso(y, m-1, dim(y, m-1))]; };
+const fmtDates = list => { const out = []; let lastM = -1; list.forEach(s => { const {m, d} = P(s); if (m !== lastM) { out.push(`${MON[m]} ${d}`); lastM = m; } else out.push(String(d)); }); return out.join(", "); };
+const fmtTime = t => { if (!t) return ""; let [h, mi] = t.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return `${h}:${pad(mi)} ${ap}`; };
+const timeRange = (a, b) => a && b ? `${fmtTime(a)}–${fmtTime(b)}` : (a ? fmtTime(a) : "");
+const toMin = t => { if (!t) return null; const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+function defaultPeriod() { const t = new Date(); let y = t.getFullYear(), m = t.getMonth(); if (t.getDate() < 20) { m -= 1; if (m < 0) { m = 11; y -= 1; } } return `${y}-${pad(m+1)}`; }
+function easter(y) { const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1; return iso(y, mo-1, da); }
+const holCache = {};
+function holidays(y) {
+  if (holCache[y]) return holCache[y];
+  const nth = (m, wd, n) => { let c = 0; for (let d = 1; d <= dim(y, m); d++) { const s = iso(y, m, d); if (dow(s) === wd && ++c === n) return s; } };
+  let v = iso(y, 4, 24); while (dow(v) !== 1) v = addDays(v, -1);
+  const h = {};
+  h[iso(y,0,1)] = "New Year's Day"; h[nth(1,1,3)] = "Family Day"; h[addDays(easter(y), -2)] = "Good Friday"; h[v] = "Victoria Day";
+  h[iso(y,6,1)] = "Canada Day"; h[nth(7,1,1)] = "Civic Holiday"; h[nth(8,1,1)] = "Labour Day"; h[nth(9,1,2)] = "Thanksgiving";
+  h[iso(y,11,25)] = "Christmas Day"; h[iso(y,11,26)] = "Boxing Day";
+  return holCache[y] = h;
+}
+
+/* ---------- data helpers ---------- */
+const clientBy = code => S.clients.find(c => c.code === code);
+const sortedClients = () => S.clients.slice().sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name));
+const nextNumber = () => S.invoices.length ? Math.max(...S.invoices.map(i => +i.number || 0)) + 1 : (+S.biz.firstNumber || 1);
+const slug = s => String(s).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+const teacherBy = id => S.teachers.find(t => t.id === id);
+const activeTeachers = () => S.teachers.filter(t => t.active !== false).sort((a, b) => a.name.localeCompare(b.name));
+const teacherName = id => (teacherBy(id) || {}).name || (id ? "Former teacher" : "Unassigned");
+const defaultTeacher = () => { const a = activeTeachers(); return a.length === 1 ? a[0].id : ""; };
+function payRateFor(tid, code, locName) {
+  const t = teacherBy(tid); if (!t) return null;
+  const v = (t.rates || {})[`${code}|${locName}`];
+  if (v !== undefined && v !== null && v !== "") return +v;
+  return (t.rate === "" || t.rate == null) ? null : +t.rate;
+}
+function teacherOptions(sel) {
+  const list = activeTeachers(); const cur = sel && !list.some(t => t.id === sel) ? teacherBy(sel) : null;
+  return `<option value="">Unassigned</option>` + (cur ? `<option value="${esc(cur.id)}" selected>${esc(cur.name)}</option>` : "") +
+    list.map(t => `<option value="${esc(t.id)}" ${t.id === sel ? "selected" : ""}>${esc(t.name)}</option>`).join("");
+}
+
+function genSessions(c, period) {
+  if (!c || !period) return [];
+  const [y, m] = period.split("-").map(Number); const hol = holidays(y); const out = [];
+  (c.locations || []).forEach((L, li) => {
+    for (let d = 1; d <= dim(y, m-1); d++) {
+      const s = iso(y, m-1, d);
+      if (dow(s) === +L.day) out.push({li, loc:L.name, date:s, qty:+L.qty || 0, on:!hol[s], hol:hol[s] || "", t:TEAM ? (L.teacher || defaultTeacher()) : ""});
+    }
+  });
+  return out;
+}
+function freshDraft(code) {
+  const c = clientBy(code) || sortedClients()[0];
+  const period = defaultPeriod(); const date = todayISO();
+  const d = {editingNumber:null, code:c ? c.code : "", period, number:nextNumber(), numberTouched:false, invoiceDate:date, dueDate:addDays(date, +S.biz.dueDays || 14), sessions:genSessions(c, period), extras:[], travelOn:true, calNote:""};
+  if (S.cal) applyCalendar(d, true);
+  return d;
+}
+
+function compute(dr) {
+  const c = clientBy(dr.code); if (!c) return null;
+  const u = UNIT[c.unit] || UNIT.hour; const label = periodLabel(dr.period); const locs = c.locations || [];
+  const on = dr.sessions.filter(s => s.on && +s.qty > 0).sort((a, b) => a.date.localeCompare(b.date));
+  const items = [], notes = []; let subtitle = c.name;
+  if ((c.unit || "hour") === "hour") {
+    notes.push(c.name); const used = []; let tq = 0;
+    const lis = [...new Set([...locs.map((_, i) => i), ...on.map(s => s.li)])];
+    lis.forEach(li => {
+      const L = locs[li] || {name:(on.find(s => s.li === li) || {}).loc || "Other", rate:0};
+      const ss = on.filter(s => s.li === li); if (!ss.length) return;
+      const q = r2(sum(ss.map(s => s.qty))); tq += q; used.push(L.name);
+      items.push({name:`${c.name} (${L.name})`, desc:c.itemDesc || "", qty:q, price:+L.rate || 0});
+      notes.push(`${L.name} (${fmtDates(ss.map(s => s.date))}): ${fq(q)} ${q === 1 ? u.one : u.many}`);
+    });
+    notes.push(`Total Hours: ${fq(tq)} ${r2(tq) === 1 ? "hour" : "hours"}`);
+    if (used.length) subtitle = `${c.name} (${used.join(" & ")})`;
+  } else {
+    const groups = new Map();
+    on.forEach(s => { const r = +(locs[s.li]?.rate) || 0; if (!groups.has(r)) groups.set(r, []); groups.get(r).push(s); });
+    groups.forEach((ss, r) => items.push({name:c.itemName || c.name, desc:c.itemDesc || "", qty:r2(sum(ss.map(s => s.qty))), price:r}));
+    const tq = r2(sum(on.map(s => s.qty)));
+    if (c.unit === "student") {
+      notes.push(`${c.name} — ${label}`);
+      on.forEach(s => notes.push(`${shortDate(s.date)} (${DAYS[dow(s.date)]}): ${fq(s.qty)} ${+s.qty === 1 ? "student" : "students"}`));
+      notes.push(`Total Students Billed: ${fq(tq)}`);
+    } else {
+      notes.push(c.name);
+      on.forEach(s => notes.push(`${longDate(s.date)}: ${fq(s.qty)} Sunday Service${+s.qty === 1 ? "" : "s"}`));
+      notes.push(`Total Services: ${fq(tq)}`);
+    }
+  }
+  const tpv = +c.travelPerVisit || 0;
+  if (tpv > 0 && dr.travelOn) {
+    const days = [...new Set(on.map(s => s.date))].sort();
+    if (days.length) {
+      items.push({name:"Gas and Toll Compensation", desc:`${money(tpv)} per visit (${fmtDates(days)})`, qty:days.length, price:tpv});
+      notes.push(`Gas and Toll Compensation: ${days.length} visit${days.length === 1 ? "" : "s"} x ${money(tpv)} = ${money(days.length * tpv)}`);
+    }
+  }
+  dr.extras.forEach(x => { if (!String(x.name || "").trim() && !(+x.qty)) return; items.push({name:String(x.name || "").trim() || "Additional item", desc:x.desc || "", qty:+x.qty || 0, price:+x.price || 0}); });
+  items.forEach(i => i.amount = r2(i.qty * i.price));
+  const total = r2(sum(items.map(i => i.amount)));
+  const title = `${c.name} — ${label}`;
+  return {c, items, notes, total, title, subtitle, billToOrg:c.billToOrg || "", billToName:c.billToName || "",
+    number:dr.number, invoiceDate:dr.invoiceDate, dueDate:dr.dueDate,
+    filename:`Invoice_${dr.number}_${slug(c.name)}_${slug(label)}.pdf`};
+}
+
+/* ---------- team pay ---------- */
+// sessions: [{li, loc, date, qty, on, t, tName?, payRate?}]. stored=true uses the rate saved with the invoice (falls back to today's rate).
+function payFor(code, sessions, tpv, travelOn, travelTo, stored) {
+  const on = sessions.filter(s => s.on && +s.qty > 0);
+  const by = {}; const missing = [];
+  const row = (t, nm) => by[t] = by[t] || {t, name:nm, classes:0, hours:0, pay:0, travel:0, lines:{}};
+  on.forEach(s => {
+    const t = s.t || "";
+    let rate = stored && s.payRate != null && s.payRate !== "" ? +s.payRate : payRateFor(t, code, s.loc);
+    const R = row(t, stored && s.tName ? s.tName : teacherName(t));
+    R.classes++; R.hours += +s.qty;
+    const lk = `${code}|${s.loc}|${rate}`;
+    const ln = R.lines[lk] = R.lines[lk] || {code, loc:s.loc, rate, hours:0, pay:0, dates:[]};
+    ln.hours += +s.qty; ln.dates.push(s.date);
+    if (rate == null) missing.push({t, name:R.name, code, loc:s.loc, date:s.date});
+    else { R.pay += +s.qty * rate; ln.pay += +s.qty * rate; }
+  });
+  if (tpv > 0 && travelOn && travelTo !== "company") {
+    [...new Set(on.map(s => s.date))].forEach(d => {
+      const first = on.filter(s => s.date === d).sort((a, b) => a.li - b.li)[0];
+      row(first.t || "", stored && first.tName ? first.tName : teacherName(first.t)).travel += tpv;
+    });
+  }
+  const rows = Object.values(by).map(r => ({...r, pay:r2(r.pay), travel:r2(r.travel), hours:r2(r.hours), total:r2(r.pay + r.travel), lines:Object.values(r.lines)}));
+  return {rows, missing, payout:r2(sum(rows.map(r => r.total)))};
+}
+const invoicePay = i => payFor(i.code, i.sessions || [], +i.travelPerVisit || 0, i.travelOn !== false, i.travelTo || "teacher", true);
+
+/* ---------- calendar import (.ics / .zip) ---------- */
+const unesc = v => v.replace(/\\n/gi, " ").replace(/\\([,;\\])/g, "$1");
+function parseDT(v, pm) {
+  v = v.trim();
+  if (/^\d{8}$/.test(v) || pm.VALUE === "DATE") { const d = v.slice(0, 8); return {date:`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`, time:""}; }
+  const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/); if (!m) return null;
+  if (m[7]) {
+    const dt = new Date(Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5]));
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {timeZone:"America/Toronto", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}).formatToParts(dt).map(p => [p.type, p.value]));
+    return {date:`${parts.year}-${parts.month}-${parts.day}`, time:`${parts.hour}:${parts.minute}`};
+  }
+  return {date:`${m[1]}-${m[2]}-${m[3]}`, time:`${m[4]}:${m[5]}`};
+}
+function parseDur(v) { const m = String(v).trim().match(/^[+]?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/); if (!m) return null; return (+(m[1]||0))*10080 + (+(m[2]||0))*1440 + (+(m[3]||0))*60 + (+(m[4]||0)); }
+function evDur(e) {
+  if (e.durMin != null) return e.durMin;
+  if (e.end && e.start && e.start.time && e.end.time) return dayDiff(e.end.date, e.start.date) * 1440 + toMin(e.end.time) - toMin(e.start.time);
+  return null;
+}
+function parseICS(text) {
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n");
+  const evs = []; let cur = null;
+  for (const ln of lines) {
+    if (ln === "BEGIN:VEVENT") { cur = {exdates:[]}; continue; }
+    if (ln === "END:VEVENT") { if (cur && cur.start) evs.push(cur); cur = null; continue; }
+    if (!cur) continue;
+    const i = ln.indexOf(":"); if (i < 0) continue;
+    const [name, ...params] = ln.slice(0, i).split(";"); const val = ln.slice(i + 1); const pm = {};
+    params.forEach(p => { const k = p.indexOf("="); if (k > 0) pm[p.slice(0, k).toUpperCase()] = p.slice(k + 1); });
+    const N = name.toUpperCase();
+    if (N === "SUMMARY") cur.summary = unesc(val);
+    else if (N === "DESCRIPTION") cur.desc = unesc(val);
+    else if (N === "DTSTART") cur.start = parseDT(val, pm);
+    else if (N === "DTEND") cur.end = parseDT(val, pm);
+    else if (N === "DURATION") cur.durMin = parseDur(val);
+    else if (N === "RRULE") cur.rrule = Object.fromEntries(val.split(";").map(kv => kv.split("=")).map(([k, v]) => [k.toUpperCase(), v]));
+    else if (N === "EXDATE") val.split(",").forEach(v => { const d = parseDT(v, pm); if (d) cur.exdates.push(d.date); });
+    else if (N === "RECURRENCE-ID") { const d = parseDT(val, pm); if (d) cur.recurId = d.date; }
+    else if (N === "STATUS") cur.status = val.trim().toUpperCase();
+    else if (N === "UID") cur.uid = val.trim();
+  }
+  return evs;
+}
+function occurrences(evs, from, to) {
+  const out = []; const moved = {};
+  evs.filter(e => e.recurId).forEach(e => { (moved[e.uid] = moved[e.uid] || {})[e.recurId] = true; });
+  const WD = ["SU","MO","TU","WE","TH","FR","SA"];
+  for (const e of evs) {
+    if (e.recurId || e.status === "CANCELLED" || !e.start || !e.start.date) continue;
+    const dur = evDur(e);
+    const push = d => { if (e.exdates.includes(d) || (moved[e.uid] || {})[d]) return; if (d >= from && d <= to) out.push({summary:e.summary || "", desc:e.desc || "", date:d, time:e.start.time, dur}); };
+    const r = e.rrule;
+    if (!r) { push(e.start.date); continue; }
+    const iv = Math.max(1, +(r.INTERVAL || 1)); const until = r.UNTIL ? (parseDT(r.UNTIL, {}) || {}).date : null; const count = r.COUNT ? +r.COUNT : null;
+    if (e.start.date > to) continue;
+    if (r.FREQ === "WEEKLY") {
+      const days = (r.BYDAY || "").split(",").filter(Boolean).map(x => WD.indexOf(x.slice(-2))).filter(x => x >= 0);
+      const want = days.length ? days : [dow(e.start.date)];
+      const wk0 = addDays(e.start.date, -((dow(e.start.date) + 6) % 7)); let n = 0;
+      for (let d = e.start.date, g = 0; g < 9000 && d <= to; g++, d = addDays(d, 1)) {
+        if (until && d > until) break;
+        const wk = Math.floor(dayDiff(d, wk0) / 7);
+        if (wk % iv === 0 && want.includes(dow(d))) { n++; if (count && n > count) break; push(d); }
+      }
+    } else if (r.FREQ === "DAILY") {
+      let n = 0;
+      for (let d = e.start.date, g = 0; g < 9000 && d <= to; g++, d = addDays(d, iv)) { if (until && d > until) break; n++; if (count && n > count) break; push(d); }
+    } else push(e.start.date);
+  }
+  evs.filter(e => e.recurId && e.status !== "CANCELLED" && e.start).forEach(e => { if (e.start.date >= from && e.start.date <= to) out.push({summary:e.summary || "", desc:e.desc || "", date:e.start.date, time:e.start.time, dur:evDur(e)}); });
+  return out;
+}
+const norm = s => " " + String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+const squash = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const matchesClient = (c, summary) => { const cn = squash(c.name), code = String(c.code || "").toLowerCase(); return squash(summary).includes(cn) || (code.length >= 2 && norm(summary).includes(" " + code + " ")); };
+// Hours for one calendar class: the usual billed hours when it ran its usual length (keeps flat-rate and 1-hour-minimum rules),
+// otherwise its real length to the nearest quarter hour, never under 1 hour. Per-student and per-service clients keep their usual count.
+function calQty(c, L, dur) {
+  if ((c.unit || "hour") !== "hour" || dur == null || dur <= 0) return +L.qty || 0;
+  const usual = (L.start && L.end) ? toMin(L.end) - toMin(L.start) : null;
+  if (usual != null && usual > 0 && Math.abs(dur - usual) <= 5) return +L.qty || 0;
+  return Math.max(1, Math.round(dur / 15) / 4);
+}
+// Finds a teacher named in a calendar event's title or description (full name, first name, or a name added under Team).
+// The school and location names are removed first so they can't be mistaken for a person.
+function calTeacher(o, c, L) {
+  if (!TEAM || !S.teachers.length) return null;
+  let txt = norm(o.summary + " " + (o.desc || ""));
+  [c.name, L && L.name].filter(Boolean).forEach(x => { const n = norm(x).trim(); if (n) txt = txt.split(" " + n + " ").join(" "); });
+  let best = null, bestLen = 0;
+  S.teachers.forEach(t => {
+    const names = [t.name, String(t.name || "").trim().split(/\s+/)[0], ...(t.aliases || [])].map(n => norm(n).trim()).filter(n => n.length >= 3);
+    names.forEach(n => { if (txt.includes(" " + n + " ") && n.length > bestLen) { best = t.id; bestLen = n.length; } });
+  });
+  return best;
+}
+function applyCalendar(d, quiet) {
+  const c = clientBy(d.code); const res = {matched:0, ticked:0, unticked:0, added:0, lost:0, changed:0, named:0};
+  if (!c || !S.cal) return res;
+  const [from, to] = periodRange(d.period);
+  const occ = occurrences(S.cal.events, from, to);
+  const mine = occ.filter(o => matchesClient(c, o.summary));
+  const locs = c.locations || [];
+  res.matched = mine.length;
+  if (!mine.length) { d.calNote = `Nothing on your calendar matched ${c.name} in ${periodLabel(d.period)}, so the dates are unchanged.`; if (!quiet) toast(d.calNote); return res; }
+  const found = {};
+  mine.forEach(o => {
+    let li = locs.findIndex(L => L.name && squash(o.summary).includes(squash(L.name)));
+    if (li < 0) {
+      const same = locs.map((L, i) => ({L, i})).filter(x => +x.L.day === dow(o.date));
+      if (same.length === 1) li = same[0].i;
+      else if (same.length > 1 && o.time) { const om = toMin(o.time); li = same.slice().sort((a, b) => Math.abs((toMin(a.L.start) ?? 9e9) - om) - Math.abs((toMin(b.L.start) ?? 9e9) - om))[0].i; }
+      else if (locs.length === 1) li = 0;
+    }
+    if (li < 0) { res.lost++; return; }
+    const m = found[li] = found[li] || new Map(); const prev = m.get(o.date) || {q:0, t:null};
+    m.set(o.date, {q:r2(prev.q + calQty(c, locs[li], o.dur)), t:prev.t || calTeacher(o, c, locs[li])});
+  });
+  d.sessions.forEach(s => {
+    const m = found[s.li]; const has = !!(m && m.has(s.date));
+    if (has) { res.ticked++; const L = locs[s.li] || {}; const v = m.get(s.date); s.qty = v.q; s.calHrs = s.qty !== (+L.qty || 0); if (s.calHrs) res.changed++;
+      if (TEAM && v.t) { s.t = v.t; s.calT = true; res.named++; } else s.calT = false; }
+    else { if (s.on) res.unticked++; s.calHrs = false; s.calT = false; }
+    s.on = has; s.cal = has;
+  });
+  Object.keys(found).forEach(li => found[li].forEach((v, date) => {
+    if (d.sessions.some(s => s.li === +li && s.date === date)) return;
+    const L = locs[+li] || {}; if (TEAM && v.t) res.named++;
+    d.sessions.push({li:+li, loc:L.name || "", date, qty:v.q, on:true, hol:"", added:true, cal:true, calHrs:v.q !== (+L.qty || 0), calT:!!(TEAM && v.t), t:TEAM ? (v.t || L.teacher || defaultTeacher()) : ""}); res.added++; res.ticked++;
+  }));
+  d.calNote = `Calendar: ${res.ticked} class${res.ticked === 1 ? "" : "es"} ticked` + (res.unticked ? `, ${res.unticked} not on your calendar unticked` : "") + (res.added ? `, ${res.added} extra date${res.added === 1 ? "" : "s"} added` : "") + (res.changed ? `, ${res.changed} with different hours` : "") + (res.named ? `, ${res.named} given to the teacher named on your calendar` : "") + (res.lost ? `. ${res.lost} event${res.lost === 1 ? "" : "s"} matched ${c.name} but no location` : "") + ".";
+  if (!quiet) toast(d.calNote);
+  return res;
+}
+function draftFor(code, period, number) {
+  const c = clientBy(code); const date = todayISO();
+  const d = {editingNumber:null, code, period, number, numberTouched:true, invoiceDate:date, dueDate:addDays(date, +S.biz.dueDays || 14), sessions:genSessions(c, period), extras:[], travelOn:true, calNote:""};
+  const res = applyCalendar(d, true); return {d, res};
+}
+function calendarMonth(period) {
+  const [from, to] = periodRange(period);
+  const occ = occurrences(S.cal.events, from, to);
+  const rows = []; let n = nextNumber();
+  sortedClients().forEach(c => {
+    const saved = S.invoices.filter(i => i.code === c.code && i.period === period).sort((a, b) => a.number - b.number)[0];
+    const {d, res} = draftFor(c.code, period, saved ? saved.number : 0);
+    if (!res.matched) return;
+    const out = compute(d); const on = d.sessions.filter(s => s.on && +s.qty > 0);
+    rows.push({c, d, out, saved, classes:on.length, qty:r2(sum(on.map(s => s.qty))), unit:(UNIT[c.unit] || UNIT.hour)});
+  });
+  rows.forEach(r => { if (!r.saved) { r.d.number = n; r.out = compute(r.d); n++; } });
+  const missing = sortedClients().filter(c => !rows.some(r => r.c.code === c.code)).map(c => c.name);
+  const other = [...new Set(occ.filter(o => !S.clients.some(c => matchesClient(c, o.summary))).map(o => o.summary.trim()).filter(Boolean))];
+  return {rows, missing, other};
+}
+async function loadCalendarFile(file) {
+  try {
+    let texts = [];
+    const buf = new Uint8Array(await file.arrayBuffer());
+    if (buf[0] === 0x50 && buf[1] === 0x4B) {
+      if (!window.fflate) { toast("The zip reader didn't load. Unzip the file and drop in the .ics instead."); return; }
+      const files = window.fflate.unzipSync(buf);
+      texts = Object.keys(files).filter(n => /\.ics$/i.test(n)).map(n => new TextDecoder().decode(files[n]));
+    } else texts = [new TextDecoder().decode(buf)];
+    const events = texts.flatMap(parseICS);
+    if (!events.length) { toast("No events were found in that file. Check that it's a calendar export (.ics or .zip)."); return; }
+    S.cal = {name:file.name, events};
+    applyCalendar(S.draft, false); renderSessions(); renderPreview(); renderCalStatus();
+  } catch (e) { toast("That file couldn't be read. Try exporting it from Google Calendar again."); }
+}
+function renderCalStatus() {
+  const el = $("cal-status");
+  if (!S.cal) { el.innerHTML = "Drop in your Google Calendar export (.ics or .zip). Every school's classes and hours for the month come straight from your calendar."; renderCalMonth(); return; }
+  el.innerHTML = `<span class="calon">Using ${esc(S.cal.name)}</span> ${esc(S.draft.calNote || "")} <button class="btn small ghost" type="button" id="cal-clear">Stop using it</button>`;
+  renderCalMonth();
+}
+let monthConfirm = false, savingAll = false;
+function renderCalMonth() {
+  const box = $("cal-month"); if (!box) return;
+  if (!S.cal || !S.draft || !S.draft.period) { box.hidden = true; box.innerHTML = ""; return; }
+  const period = S.draft.period, M = calendarMonth(period);
+  const fresh = M.rows.filter(r => !r.saved);
+  box.hidden = false;
+  if (!M.rows.length) { box.innerHTML = `<div class="panel-h"><h3>${esc(periodLabel(period))} on your calendar</h3></div><p class="hint">None of your schools showed up on the calendar this month. Check that the event titles include the school name, like "Young Minds — Burlington".</p>`; return; }
+  const total = r2(sum(M.rows.map(r => r.out.total)));
+  const nums = fresh.map(r => r.d.number);
+  box.innerHTML = `<div class="panel-h"><h3>${esc(periodLabel(period))} on your calendar</h3><p class="hint">Every school, with classes and hours from your calendar.</p></div>
+    <div class="tablewrap"><table class="mt"><thead><tr><th>School</th><th class="num">Classes</th><th class="num">Hours</th><th class="num">Amount</th>${TEAM ? `<th class="num">Team pay</th>` : ""}<th></th></tr></thead><tbody>
+    ${M.rows.map(r => { const pay = TEAM ? payFor(r.c.code, r.d.sessions, +r.c.travelPerVisit || 0, r.d.travelOn, S.biz.travelTo, false).payout : 0;
+      return `<tr><td><b>${esc(r.c.name)}</b>${r.saved ? `<div class="sub">Saved as #${esc(r.saved.number)}</div>` : `<div class="sub">Will be #${esc(r.d.number)}</div>`}${TEAM ? `<div class="sub">Taught by ${esc([...new Set(r.d.sessions.filter(s => s.on && +s.qty > 0).map(s => teacherName(s.t)))].join(", ") || "nobody yet")}</div>` : ""}</td>
+      <td class="num">${r.classes}</td><td class="num">${r.c.unit === "hour" || !r.c.unit ? fq(r.qty) : `${fq(r.qty)} ${esc(r.unit.short)}`}</td><td class="num"><b>${money(r.out.total)}</b></td>${TEAM ? `<td class="num">${money(pay)}</td>` : ""}
+      <td class="acts">${r.saved ? `<button class="btn small" type="button" data-mopen="${esc(r.saved.number)}">Open saved</button>` : ""}<button class="btn small" type="button" data-mreview="${esc(r.c.code)}">${r.saved ? "Rebuild" : "Review"}</button></td></tr>`; }).join("")}
+    <tr class="foot"><td>All schools</td><td class="num">${sum(M.rows.map(r => r.classes))}</td><td></td><td class="num">${money(total)}</td>${TEAM ? `<td></td>` : ""}<td></td></tr>
+    </tbody></table></div>
+    ${M.missing.length ? `<p class="hint" style="margin-top:8px">Not on your calendar this month: ${esc(M.missing.join(", "))}.</p>` : ""}
+    ${M.other.length ? `<p class="hint" style="margin-top:4px">Events that didn't match any school: ${esc(M.other.slice(0, 6).join("; "))}${M.other.length > 6 ? ` and ${M.other.length - 6} more` : ""}.</p>` : ""}
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px">
+      ${fresh.length ? `<button class="btn primary" type="button" id="m-saveall" ${S.live && !savingAll ? "" : "disabled"}>${savingAll ? "Saving…" : `Save ${fresh.length} new invoice${fresh.length === 1 ? "" : "s"} to the log`}</button>` : `<span class="hint">Every school on the calendar already has an invoice for this month.</span>`}
+      ${fresh.length ? `<span class="hint">${nums.length === 1 ? `Invoice #${nums[0]}` : `Invoices #${nums[0]} to #${nums[nums.length - 1]}`}, dated today. Review any of them first if you like.</span>` : ""}
+    </div>
+    ${monthConfirm && fresh.length ? `<div class="confirm" style="margin-top:10px"><span>Save ${fresh.length} invoice${fresh.length === 1 ? "" : "s"} for ${esc(periodLabel(period))}, totalling ${money(sum(fresh.map(r => r.out.total)))}?</span><button class="btn small" type="button" id="m-no">Cancel</button><button class="btn small dark" type="button" id="m-yes">Save them</button></div>` : ""}`;
+}
+
+/* ---------- PDF ---------- */
+function buildPDF(inv) {
+  const {jsPDF} = window.jspdf; const doc = new jsPDF({unit:"pt", format:"letter"});
+  const W = 612, H = 792, Y = y => H - y, biz = S.biz;
+  const font = (st, sz) => { doc.setFont("helvetica", st); doc.setFontSize(sz); };
+  const L = (t, x, y) => doc.text(String(t ?? ""), x, Y(y));
+  const R = (t, x, y) => doc.text(String(t ?? ""), x, Y(y), {align:"right"});
+  const ink = c => doc.setTextColor(c);
+  doc.setFillColor("#D4B800"); doc.rect(0, 0, W * .62, 130, "F");
+  doc.setFillColor("#B8A000"); doc.rect(W * .62, 0, W * .38, 130, "F");
+  ink("#000000"); font("bold", 22); L("INVOICE", 36, H - 48);
+  font("normal", 11); L(inv.title, 36, H - 64); font("normal", 9); L(inv.subtitle, 36, H - 78);
+  font("normal", 9); L("Amount Due (CAD)", W * .62 + 18, H - 42); font("bold", 28); L(money(inv.total), W * .62 + 18, H - 76);
+  const y = H - 168;
+  ink("#888888"); font("normal", 7); L("BILL TO", 36, y);
+  ink("#000000"); font("bold", 10); L(inv.billToOrg, 36, y - 13); font("normal", 9); L(inv.billToName, 36, y - 25);
+  let my = y;
+  [["Invoice Number:", String(inv.number)], ["Invoice Date:", longDate(inv.invoiceDate)], ["Payment Due:", longDate(inv.dueDate)], ["Amount Due (CAD):", money(inv.total)]].forEach(([l, v]) => {
+    font("bold", 8.5); R(l, 455, my); font("normal", 8.5); L(v, 460, my); my -= 13; });
+  const th = y - 68;
+  doc.setFillColor("#F5F5F5"); doc.rect(36, Y(th - 5 + 16), W - 72, 16, "F");
+  ink("#888888"); font("bold", 7.5); L("ITEMS", 40, th + 1); R("QUANTITY", 375, th + 1); R("PRICE", 472, th + 1); R("AMOUNT", 575, th + 1);
+  let ry = th - 20;
+  const newPage = () => { doc.addPage(); return H - 60; };
+  inv.items.forEach(it => {
+    font("normal", 8); const lines = it.desc ? doc.splitTextToSize(it.desc, 240) : [];
+    if (ry - 12 - lines.length * 10 < 170) ry = newPage();
+    ink("#000000"); font("bold", 9); L(it.name, 40, ry);
+    font("normal", 8); ink("#444444"); let dy = ry - 12; lines.forEach(l => { L(l, 40, dy); dy -= 10; });
+    ink("#000000"); font("normal", 9); R(fq(it.qty), 375, ry); R(money(it.price), 472, ry); R(money(it.amount), 575, ry);
+    const sep = dy - 6; doc.setDrawColor("#DDDDDD"); doc.setLineWidth(.5); doc.line(36, Y(sep), W - 36, Y(sep)); ry = sep - 16;
+  });
+  let ty = ry - 8; if (ty < 180) ty = newPage();
+  doc.setDrawColor("#AAAAAA"); doc.setLineWidth(.75); doc.line(390, Y(ty + 14), W - 36, Y(ty + 14));
+  ink("#000000"); font("bold", 10); R("Total:", 472, ty); R(money(inv.total), 575, ty);
+  ty -= 20; doc.line(390, Y(ty + 14), W - 36, Y(ty + 14)); R("Amount Due (CAD):", 472, ty); R(money(inv.total), 575, ty);
+  let ny = ty - 36; if (ny < 170) ny = newPage();
+  font("bold", 9); L("Notes / Terms", 36, ny); font("normal", 8); ink("#444444"); ny -= 13;
+  (inv.notes || []).forEach(n => { if (ny < 156) { ny = newPage(); font("normal", 8); ink("#444444"); } L(n, 36, ny); ny -= 11; });
+  const fy = 80;
+  doc.setDrawColor("#DDDDDD"); doc.setLineWidth(.5); doc.line(36, Y(fy + 62), W - 36, Y(fy + 62));
+  ink("#000000"); font("bold", 9); L(biz.company, 36, fy + 48);
+  font("normal", 8); L(biz.address1, 36, fy + 36); L(biz.address2, 36, fy + 25); L(biz.address3, 36, fy + 14);
+  font("bold", 9); L("Contact Information", 400, fy + 48); font("normal", 8); L(biz.phone, 400, fy + 36);
+  font("normal", 7); ink("#888888"); doc.text(`Invoice #${inv.number} — ${inv.title}`, W / 2, Y(26), {align:"center"});
+  return doc;
+}
+async function saveFile(filename, data, what) {
+  if (!S.dl) { toast("Downloads aren't available in this view."); return; }
+  try { await S.dl.save({filename, data}); toast(`Saved ${filename}`); }
+  catch (e) { if (e && e.code === "declined") return; toast(e && e.code === "rate_limited" ? "A save is already waiting for you to confirm." : `The ${what} couldn't be saved. Try again.`); }
+}
+function downloadPDF(inv, filename) {
+  if (!window.jspdf) { toast("The PDF maker didn't load. Reload the page and try again."); return; }
+  saveFile(filename, buildPDF(inv).output("arraybuffer"), "PDF");
+}
+
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3600); }
+
+/* ---------- tabs ---------- */
+const VIEWS = TEAM ? ["build", "log", "income", "pay", "team", "clients"] : ["build", "log", "income", "clients"];
+function setTab(t) {
+  if (!VIEWS.includes(t)) t = "build"; S.tab = t;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+  VIEWS.forEach(v => { $("v-" + v).hidden = v !== t; });
+  if (t === "log") renderLog(); if (t === "income") renderIncome(); if (t === "clients") renderClients(); if (t === "pay") renderPayroll(); if (t === "team") renderTeam();
+  try { localStorage.setItem("bbx-tab", t); } catch (e) {}
+}
+document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) setTab(b.dataset.tab); });
+
+function renderStatus() {
+  const el = $("status");
+  if (!S.live) { el.hidden = false; el.innerHTML = "<strong>Saving isn't available here.</strong> Reload the page to try again."; return; }
+  if (!S.clients.length) { el.hidden = false; el.innerHTML = "<strong>No clients yet.</strong> Add your first school under <em>Clients &amp; rates</em>, then come back here to build an invoice."; return; }
+  if (TEAM && !S.teachers.length) { el.hidden = false; el.innerHTML = "<strong>No teachers yet.</strong> Add yourself and your staff under <em>Team</em> so each class can be assigned and paid."; return; }
+  el.hidden = true;
+}
+
+/* ---------- builder ---------- */
+function renderBuilderForm() {
+  const d = S.draft; if (!d) return;
+  const sel = $("f-client");
+  sel.innerHTML = sortedClients().map(c => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join("") || `<option value="">No clients yet</option>`;
+  sel.value = d.code;
+  $("f-period").value = d.period; $("f-number").value = d.number; $("f-date").value = d.invoiceDate; $("f-due").value = d.dueDate;
+  $("build-title").textContent = d.editingNumber ? `Invoice #${d.editingNumber}` : "New invoice";
+  const ed = $("editing"); ed.hidden = !d.editingNumber; ed.className = "editing"; ed.textContent = "Editing a saved invoice";
+  renderSessions(); renderExtras(); renderPreview(); renderCalStatus(); hideConfirm();
+}
+function renderSessionsList() {
+  const d = S.draft, c = clientBy(d.code), box = $("sessions");
+  if (!c) { box.innerHTML = `<p class="hint">Pick a client to see their classes.</p>`; $("travel-wrap").innerHTML = ""; return; }
+  const u = UNIT[c.unit] || UNIT.hour;
+  $("ses-title").textContent = c.unit === "student" ? "Lesson nights this month" : c.unit === "service" ? "Services this month" : "Classes this month";
+  $("ses-hint").textContent = TEAM ? "Untick anything that didn't happen and pick who taught each class." : "Untick anything that didn't happen. Ontario holidays start unticked.";
+  const locs = c.locations || [];
+  const extraLi = [...new Set(d.sessions.map(s => s.li))].filter(li => li >= locs.length);
+  box.innerHTML = [...locs.map((_, li) => li), ...extraLi].map(li => {
+    const L = locs[li] || {name:(d.sessions.find(s => s.li === li) || {}).loc || "Other", day:"", rate:0};
+    const rows = d.sessions.map((s, i) => ({s, i})).filter(o => o.s.li === li).sort((a, b) => a.s.date.localeCompare(b.s.date));
+    const tot = r2(sum(rows.filter(o => o.s.on).map(o => o.s.qty)));
+    const meta = [L.day !== "" && L.day != null ? DAYS_LONG[+L.day] + "s" : "", timeRange(L.start, L.end), L.rate ? `${money(L.rate)}/${u.per}` : ""].filter(Boolean).join(" · ");
+    return `<div class="loc">
+      <div class="loc-h"><strong>${esc(L.name)}</strong><span class="meta">${esc(meta)}</span><span class="sum" id="sum-${li}">${fq(tot)} ${u.short}</span>
+        ${TEAM && rows.length ? `<span class="tall"><label for="tall-${li}">Set every class to</label><select id="tall-${li}" data-tall="${li}"><option value="__">Choose…</option>${teacherOptions(null).replace(' selected', '')}</select></span>` : ""}</div>
+      ${rows.length ? rows.map(({s, i}) => `<div class="ses${TEAM ? " team" : ""}${s.on ? "" : " off"}" id="row-${i}">
+        <label for="ses-${i}"><input type="checkbox" id="ses-${i}" data-si="${i}" ${s.on ? "checked" : ""}><span class="d">${DAYS[dow(s.date)]} ${shortDate(s.date)}</span>${s.hol ? `<span class="hol">${esc(s.hol)}</span>` : ""}${s.added ? `<span class="hol${s.cal ? " cal1" : ""}">${s.cal ? "From calendar" : "Added"}</span>` : ""}${s.calHrs && s.on ? `<span class="hol cal1">Calendar hours</span>` : ""}${TEAM && s.calT && s.on ? `<span class="hol cal1">Teacher from calendar</span>` : ""}</label>
+        ${TEAM ? `<select class="tsel" id="t-${i}" data-ti="${i}" aria-label="Teacher on ${shortDate(s.date)}">${teacherOptions(s.t)}</select>` : ""}
+        <input class="qty" type="number" id="qty-${i}" data-qi="${i}" min="0" step="${c.unit === "hour" ? "0.25" : "1"}" value="${s.qty}" aria-label="${esc(u.many)} on ${shortDate(s.date)}">
+        <span class="u">${u.short}</span></div>`).join("") : `<p class="hint">No dates this month.</p>`}
+      <div class="addrow"><input type="date" id="add-${li}" aria-label="Add a date for ${esc(L.name)}"><button class="btn small ghost" type="button" data-addli="${li}">Add a date</button></div>
+    </div>`;
+  }).join("") || `<p class="hint">This client has no locations yet. Add one under Clients &amp; rates.</p>`;
+  const tw = $("travel-wrap"); const tpv = +c.travelPerVisit || 0;
+  tw.innerHTML = tpv > 0 ? `<label class="travel" for="f-travel"><input type="checkbox" id="f-travel" ${d.travelOn ? "checked" : ""}> Add gas and toll compensation, ${money(tpv)} per visit day</label>` : "";
+}
+S.openLoc = {};
+const CAL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`;
+function renderSessions() {
+  if (TEAM) { renderSessionsList(); return; }
+  const d = S.draft, c = clientBy(d.code), box = $("sessions");
+  if (!c) { box.innerHTML = `<p class="hint">Pick a client to see their classes.</p>`; $("travel-wrap").innerHTML = ""; return; }
+  const u = UNIT[c.unit] || UNIT.hour;
+  const word = c.unit === "student" ? ["night", "nights"] : c.unit === "service" ? ["service", "services"] : ["class", "classes"];
+  $("ses-title").textContent = c.unit === "student" ? "Lesson nights this month" : c.unit === "service" ? "Services this month" : "Classes this month";
+  $("ses-hint").textContent = "Tap the calendar to tick the days that happened and set the " + u.many + ".";
+  const [y, m] = d.period.split("-").map(Number); const hol = holidays(y);
+  const first = dow(iso(y, m - 1, 1)), days = dim(y, m - 1);
+  const locs = c.locations || [];
+  const extraLi = [...new Set(d.sessions.map(s => s.li))].filter(li => li >= locs.length);
+  box.innerHTML = [...locs.map((_, li) => li), ...extraLi].map(li => {
+    const L = locs[li] || {name:(d.sessions.find(s => s.li === li) || {}).loc || "Other", day:"", rate:0};
+    const ss = d.sessions.map((s, i) => ({s, i})).filter(o => o.s.li === li);
+    const on = ss.filter(o => o.s.on && +o.s.qty > 0).sort((a, b2) => a.s.date.localeCompare(b2.s.date));
+    const tot = r2(sum(on.map(o => o.s.qty)));
+    const meta = [L.day !== "" && L.day != null ? DAYS_LONG[+L.day] + "s" : "", timeRange(L.start, L.end), L.rate ? `${money(L.rate)}/${u.per}` : ""].filter(Boolean).join(" · ");
+    const summary = on.length ? `${on.length} ${on.length === 1 ? word[0] : word[1]}: ${fmtDates(on.map(o => o.s.date))}` : `No ${word[1]} ticked`;
+    const open = !!S.openLoc[li];
+    let cal = "";
+    if (open) {
+      const byDate = {}; ss.forEach(o => { byDate[o.s.date] = o; });
+      let cells = DAYS.map(dn => `<span class="dn">${dn.slice(0, 2)}</span>`).join("");
+      for (let k = 0; k < first; k++) cells += `<span class="cd blank"></span>`;
+      for (let dd = 1; dd <= days; dd++) {
+        const ds = iso(y, m - 1, dd), o = byDate[ds], isOn = !!(o && o.s.on && +o.s.qty > 0);
+        const cls = ["cd", isOn ? "on" : (o ? "sched" : ""), hol[ds] ? "hol" : ""].filter(Boolean).join(" ");
+        const lab = `${DAYS[dow(ds)]} ${shortDate(ds)}${hol[ds] ? ", " + hol[ds] : ""}${isOn ? `, ${fq(o.s.qty)} ${u.many}, ticked` : o ? ", usual day, not ticked" : ""}`;
+        cells += `<button type="button" class="${cls}" data-day="${li}|${ds}" aria-pressed="${isOn}" aria-label="${esc(lab)}" title="${esc(hol[ds] || "")}"><span>${dd}</span>${isOn ? `<i>${fq(o.s.qty)}</i>` : ""}</button>`;
+      }
+      const hols = Object.keys(hol).filter(k => k.startsWith(d.period)).map(k => `${shortDate(k)} ${hol[k]}`);
+      cal = `<div class="calwrap"><div class="mcal">${cells}</div>
+        <div class="calbar"><span class="hint">Tap a day to tick or untick it. Outlined days are the usual schedule.${hols.length ? ` Red dot: ${esc(hols.join(", "))}.` : ""}</span>
+          <button class="btn small ghost" type="button" data-calall="${li}">Usual days</button><button class="btn small ghost" type="button" data-calnone="${li}">Clear</button></div>
+        ${on.length ? `<div class="qchips">${on.map(o => `<label class="qchip" for="qty-${o.i}">${DAYS[dow(o.s.date)]} ${P(o.s.date).d}<input type="number" id="qty-${o.i}" data-qi="${o.i}" min="0" step="${c.unit === "hour" ? "0.25" : "1"}" value="${o.s.qty}"><span class="u">${esc(u.short)}</span></label>`).join("")}</div>` : ""}
+      </div>`;
+    }
+    return `<div class="loc"><button type="button" class="lochead" data-cal="${li}" aria-expanded="${open}">
+        <span style="min-width:0"><span class="nm">${esc(L.name)}</span><span class="sm">${esc(meta)}</span><span class="sm">${esc(summary)}</span></span>
+        <span class="tt" id="sum-${li}">${fq(tot)} ${u.short}</span><span class="ic">${CAL_ICON}</span></button>${cal}</div>`;
+  }).join("") || `<p class="hint">This client has no locations yet. Add one under Clients &amp; rates.</p>`;
+  const tw = $("travel-wrap"); const tpv = +c.travelPerVisit || 0;
+  tw.innerHTML = tpv > 0 ? `<label class="travel" for="f-travel"><input type="checkbox" id="f-travel" ${d.travelOn ? "checked" : ""}> Add gas and toll compensation, ${money(tpv)} per visit day</label>` : "";
+}
+function renderExtras() {
+  $("extras").innerHTML = S.draft.extras.map((x, i) => `<div class="extra">
+    <div class="field"><label for="ex-name-${i}">Item</label><input type="text" id="ex-name-${i}" data-ex="${i}" data-k="name" value="${esc(x.name)}" placeholder="e.g. Wedding gig"></div>
+    <div class="field"><label for="ex-desc-${i}">Description</label><input type="text" id="ex-desc-${i}" data-ex="${i}" data-k="desc" value="${esc(x.desc)}" placeholder="Optional"></div>
+    <div class="field"><label for="ex-qty-${i}">Qty</label><input type="number" id="ex-qty-${i}" data-ex="${i}" data-k="qty" value="${esc(x.qty)}" step="any"></div>
+    <div class="field"><label for="ex-price-${i}">Price</label><input type="number" id="ex-price-${i}" data-ex="${i}" data-k="price" value="${esc(x.price)}" step="0.01"></div>
+    <button class="x" type="button" data-exdel="${i}" aria-label="Remove line">×</button></div>`).join("");
+}
+function renderPaySplit(out) {
+  if (!TEAM) return;
+  const box = $("pay-split");
+  if (!out) { box.innerHTML = `<p class="hint">Pick a client to see who gets paid what.</p>`; return; }
+  const p = payFor(out.c.code, S.draft.sessions, +out.c.travelPerVisit || 0, S.draft.travelOn, S.biz.travelTo, false);
+  const keep = r2(out.total - p.payout);
+  const miss = [...new Set(p.missing.map(m => `${m.name} at ${m.loc}`))];
+  box.innerHTML = (p.rows.length ? p.rows.map(r => `<div class="r"><span><b>${esc(r.name)}</b><span class="sub">${r.classes} class${r.classes === 1 ? "" : "es"} · ${fq(r.hours)} hrs${r.travel ? ` · ${money(r.travel)} gas &amp; toll` : ""}</span></span><b>${money(r.total)}</b></div>`).join("") : `<p class="hint">No classes ticked yet.</p>`) +
+    `<div class="r keep"><span>Company keeps</span><span>${money(keep)} <span class="sub" style="display:inline">(${pct(keep, out.total)})</span></span></div>` +
+    (miss.length ? `<div class="warn">No pay rate set for ${esc(miss.join(", "))}. Add it under Team.</div>` : "");
+}
+function renderPreview() {
+  const out = S.draft ? compute(S.draft) : null; const paper = $("paper");
+  $("a-total").textContent = money(out ? out.total : 0);
+  $("b-save").disabled = !out || !S.live; $("b-download").disabled = !out || !S.dl;
+  $("b-download").title = S.dl ? "" : "Downloads aren't available in this view";
+  renderPaySplit(out);
+  if (!out) { paper.innerHTML = `<div class="pp-empty">Your invoice appears here once you pick a client.</div>`; return; }
+  const biz = S.biz;
+  paper.innerHTML = `
+    <div class="pp-head"><div class="l"><div class="pp-t1">INVOICE</div><div class="pp-t2">${esc(out.title)}</div><div class="pp-t3">${esc(out.subtitle)}</div></div>
+      <div class="r"><div class="pp-s">Amount Due (CAD)</div><div class="pp-amt">${money(out.total)}</div></div></div>
+    <div class="pp-body">
+      <div class="pp-bill"><div><div class="pp-small">BILL TO</div><div class="pp-org">${esc(out.billToOrg)}</div><div class="pp-s">${esc(out.billToName)}</div></div>
+        <div class="pp-meta"><b>Invoice Number:</b><span>${esc(out.number)}</span><b>Invoice Date:</b><span>${esc(longDate(out.invoiceDate))}</span><b>Payment Due:</b><span>${esc(longDate(out.dueDate))}</span><b>Amount Due (CAD):</b><span>${money(out.total)}</span></div></div>
+      <div class="pp-table"><div class="pp-th"><span>ITEMS</span><span>QUANTITY</span><span>PRICE</span><span>AMOUNT</span></div>
+        ${out.items.map(i => `<div class="pp-tr"><span><b>${esc(i.name)}</b>${i.desc ? `<i>${esc(i.desc)}</i>` : ""}</span><span>${fq(i.qty)}</span><span>${money(i.price)}</span><span>${money(i.amount)}</span></div>`).join("")}
+      </div>
+      <div class="pp-tot"><div><span>Total:</span><span>${money(out.total)}</span></div><div><span>Amount Due (CAD):</span><span>${money(out.total)}</span></div></div>
+      <div class="pp-notes"><b>Notes / Terms</b>${out.notes.map(n => esc(n)).join("<br>")}</div>
+    </div>
+    <div class="pp-foot"><div><b>${esc(biz.company)}</b><br>${esc(biz.address1)}<br>${esc(biz.address2)}<br>${esc(biz.address3)}</div><div class="r"><b>Contact Information</b><br>${esc(biz.phone)}</div></div>
+    <div class="pp-line">Invoice #${esc(out.number)} — ${esc(out.title)}</div>`;
+}
+function updateSums() {
+  const d = S.draft, c = clientBy(d.code); if (!c) return; const u = UNIT[c.unit] || UNIT.hour;
+  [...new Set(d.sessions.map(s => s.li))].forEach(li => { const el = $("sum-" + li); if (el) el.textContent = `${fq(sum(d.sessions.filter(s => s.li === li && s.on).map(s => s.qty)))} ${u.short}`; });
+}
+function regen() { const d = S.draft; d.sessions = genSessions(clientBy(d.code), d.period); d.calNote = ""; if (S.cal) applyCalendar(d, true); }
+
+$("f-client").addEventListener("change", e => { const d = S.draft; d.code = e.target.value; if (d.editingNumber) { d.editingNumber = null; d.number = nextNumber(); d.numberTouched = false; $("f-number").value = d.number; $("build-title").textContent = "New invoice"; $("editing").hidden = true; } regen(); d.extras = []; d.travelOn = true; renderSessions(); renderExtras(); renderPreview(); renderCalStatus(); hideConfirm(); });
+$("f-period").addEventListener("change", e => { if (!e.target.value) return; S.draft.period = e.target.value; regen(); renderSessions(); renderPreview(); renderCalStatus(); });
+$("f-number").addEventListener("input", e => { S.draft.number = parseInt(e.target.value, 10) || ""; S.draft.numberTouched = true; renderPreview(); hideConfirm(); });
+$("f-date").addEventListener("change", e => { const d = S.draft; const old = d.invoiceDate; d.invoiceDate = e.target.value; if (old && d.dueDate === addDays(old, +S.biz.dueDays || 14) && d.invoiceDate) { d.dueDate = addDays(d.invoiceDate, +S.biz.dueDays || 14); $("f-due").value = d.dueDate; } renderPreview(); });
+$("f-due").addEventListener("change", e => { S.draft.dueDate = e.target.value; renderPreview(); });
+$("sessions").addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.si != null) { const s = S.draft.sessions[+t.dataset.si]; s.on = t.checked; $("row-" + t.dataset.si).classList.toggle("off", !t.checked); updateSums(); renderPreview(); }
+  if (t.dataset.ti != null) { S.draft.sessions[+t.dataset.ti].t = t.value; renderPreview(); }
+  if (t.dataset.tall != null) { if (t.value === "__") return; const li = +t.dataset.tall; S.draft.sessions.forEach(s => { if (s.li === li) s.t = t.value; }); renderSessions(); renderPreview(); }
+});
+$("sessions").addEventListener("input", e => { const t = e.target; if (t.dataset.qi != null) { const se = S.draft.sessions[+t.dataset.qi]; se.qty = Math.max(0, +t.value || 0); updateSums(); renderPreview();
+  const cell = document.querySelector(`[data-day="${se.li}|${se.date}"] i`); if (cell) cell.textContent = fq(se.qty); } });
+$("sessions").addEventListener("click", e => {
+  const head = e.target.closest("[data-cal]");
+  if (head) { const li = +head.dataset.cal; S.openLoc[li] = !S.openLoc[li]; renderSessions(); return; }
+  const day = e.target.closest("[data-day]");
+  if (day) {
+    const [lis, ds] = day.dataset.day.split("|"); const li = +lis, d = S.draft, c = clientBy(d.code); const L = ((c && c.locations) || [])[li] || {};
+    const i = d.sessions.findIndex(s => s.li === li && s.date === ds);
+    if (i < 0) d.sessions.push({li, loc:L.name || "", date:ds, qty:+L.qty || 1, on:true, hol:holidays(+ds.slice(0, 4))[ds] || "", added:true});
+    else { const se = d.sessions[i];
+      if (se.on && +se.qty > 0) { if (se.added) d.sessions.splice(i, 1); else se.on = false; }
+      else { se.on = true; if (!(+se.qty > 0)) se.qty = +L.qty || 1; } }
+    renderSessions(); renderPreview();
+    const again = document.querySelector(`[data-day="${li}|${ds}"]`); if (again) again.focus();
+    return;
+  }
+  const all = e.target.closest("[data-calall]"), none = e.target.closest("[data-calnone]");
+  if (all || none) {
+    const li = +(all || none).dataset[all ? "calall" : "calnone"], d = S.draft, c = clientBy(d.code);
+    const usual = genSessions(c, d.period).filter(s => s.li === li);
+    d.sessions = d.sessions.filter(s => s.li !== li).concat(none ? usual.map(s => ({...s, on:false})) : usual);
+    renderSessions(); renderPreview(); return;
+  }
+  const b = e.target.closest("[data-addli]"); if (!b) return; const li = +b.dataset.addli; const inp = $("add-" + li);
+  if (!inp.value) { toast("Pick a date first."); inp.focus(); return; }
+  const c = clientBy(S.draft.code); const L = (c.locations || [])[li] || {};
+  if (S.draft.sessions.some(s => s.li === li && s.date === inp.value)) { toast("That date is already listed."); return; }
+  S.draft.sessions.push({li, loc:L.name || "", date:inp.value, qty:+L.qty || 0, on:true, hol:"", added:true, t:TEAM ? (L.teacher || defaultTeacher()) : ""}); renderSessions(); renderPreview();
+});
+$("cal-file").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; if (f) loadCalendarFile(f); e.target.value = ""; });
+const calBox = $("cal-box");
+["dragenter", "dragover"].forEach(ev => calBox.addEventListener(ev, e => { e.preventDefault(); calBox.classList.add("drag"); }));
+["dragleave", "drop"].forEach(ev => calBox.addEventListener(ev, e => { e.preventDefault(); calBox.classList.remove("drag"); }));
+calBox.addEventListener("drop", e => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadCalendarFile(f); });
+$("cal-month").addEventListener("click", e => {
+  const t = e.target;
+  const rv = t.closest("[data-mreview]"); if (rv) { const {d} = draftFor(rv.dataset.mreview, S.draft.period, nextNumber()); d.numberTouched = false; S.draft = d; renderBuilderForm(); window.scrollTo({top:0, behavior:"smooth"}); return; }
+  const op = t.closest("[data-mopen]"); if (op) { openInvoice(+op.dataset.mopen); return; }
+  if (t.id === "m-saveall") { monthConfirm = true; renderCalMonth(); return; }
+  if (t.id === "m-no") { monthConfirm = false; renderCalMonth(); return; }
+  if (t.id === "m-yes") saveAllFromCalendar();
+});
+calBox.addEventListener("click", e => { if (e.target.id === "cal-clear") { S.cal = null; regen(); renderSessions(); renderPreview(); renderCalStatus(); toast("Stopped using the calendar file. Dates are back to the usual schedule."); } });
+$("travel-wrap").addEventListener("change", e => { if (e.target.id === "f-travel") { S.draft.travelOn = e.target.checked; renderPreview(); } });
+$("add-extra").addEventListener("click", () => { S.draft.extras.push({name:"", desc:"", qty:1, price:0}); renderExtras(); const el = $(`ex-name-${S.draft.extras.length - 1}`); if (el) el.focus(); });
+$("extras").addEventListener("input", e => { const t = e.target; if (t.dataset.ex == null) return; S.draft.extras[+t.dataset.ex][t.dataset.k] = t.value; renderPreview(); });
+$("extras").addEventListener("click", e => { const b = e.target.closest("[data-exdel]"); if (!b) return; S.draft.extras.splice(+b.dataset.exdel, 1); renderExtras(); renderPreview(); });
+$("b-reset").addEventListener("click", () => { S.draft = freshDraft(S.draft && S.draft.code); renderBuilderForm(); });
+$("b-download").addEventListener("click", () => { const out = compute(S.draft); if (out) downloadPDF(out, out.filename); });
+$("b-save").addEventListener("click", () => save(false));
+
+function hideConfirm() { const c = $("confirm"); c.hidden = true; c.innerHTML = ""; }
+function showConfirm(msg, yesLabel, onYes) {
+  const c = $("confirm"); c.hidden = false;
+  c.innerHTML = `<span>${esc(msg)}</span><button class="btn small" type="button" id="cf-no">Cancel</button><button class="btn small dark" type="button" id="cf-yes">${esc(yesLabel)}</button>`;
+  $("cf-no").onclick = hideConfirm; $("cf-yes").onclick = () => { hideConfirm(); onYes(); };
+}
+async function save(force) {
+  const d = S.draft, out = compute(d); if (!out || !S.db) return;
+  const n = parseInt(d.number, 10); if (!(n > 0)) { toast("Give the invoice a number first."); $("f-number").focus(); return; }
+  if (!d.invoiceDate || !d.dueDate) { toast("Fill in the invoice date and payment due date."); return; }
+  const existing = S.invoices.find(i => +i.number === n);
+  if (existing && d.editingNumber !== n && !force) { showConfirm(`Invoice #${n} is already in your log (${existing.clientName}, ${periodLabel(existing.period)}, ${money(existing.total)}).`, "Replace it", () => save(true)); return; }
+  const rec = makeRecord(d, out, n, existing);
+  const btn = $("b-save"); btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    await S.db.collection("invoices").doc(String(n)).set(rec);
+    d.editingNumber = n; renderBuilderForm(); toast(`Saved invoice #${n} to your log`);
+  } catch (e) { toast(e && e.code === "permission_denied" ? "You don't have permission to save here." : "That didn't save. Check your connection and try again."); }
+  finally { btn.textContent = "Save to log"; btn.disabled = !S.live; }
+}
+function makeRecord(d, out, n, existing) {
+  const rec = {number:n, code:d.code, clientName:out.c.name, period:d.period, invoiceDate:d.invoiceDate, dueDate:d.dueDate,
+    title:out.title, subtitle:out.subtitle, billToOrg:out.billToOrg, billToName:out.billToName, items:out.items, notes:out.notes, total:out.total,
+    sessions:d.sessions.map(s => { const o = {li:s.li, loc:s.loc || "", date:s.date, qty:+s.qty || 0, on:!!s.on, hol:s.hol || "", added:!!s.added, cal:!!s.cal, calHrs:!!s.calHrs};
+      if (TEAM) { o.t = s.t || ""; o.tName = s.t ? teacherName(s.t) : "Unassigned"; const pr = payRateFor(s.t, d.code, s.loc); o.payRate = pr == null ? null : pr; } return o; }),
+    extras:d.extras.map(x => ({name:x.name || "", desc:x.desc || "", qty:+x.qty || 0, price:+x.price || 0})), travelOn:!!d.travelOn,
+    travelPerVisit:+out.c.travelPerVisit || 0,
+    status:existing ? (existing.status || "unpaid") : "unpaid", paidOn:existing ? (existing.paidOn || "") : "", savedAt:new Date().toISOString()};
+  if (TEAM) { rec.travelTo = S.biz.travelTo || "teacher"; rec.payout = payFor(d.code, rec.sessions, rec.travelPerVisit, rec.travelOn, rec.travelTo, true).payout; }
+  return rec;
+}
+async function saveAllFromCalendar() {
+  const period = S.draft.period; const M = calendarMonth(period); const fresh = M.rows.filter(r => !r.saved);
+  if (!fresh.length || !S.db) return;
+  savingAll = true; monthConfirm = false; renderCalMonth();
+  let done = 0;
+  try {
+    for (const r of fresh) {
+      if (S.invoices.some(i => +i.number === +r.d.number)) throw {code:"taken", n:r.d.number};
+      await S.db.collection("invoices").doc(String(r.d.number)).set(makeRecord(r.d, r.out, r.d.number, null)); done++;
+    }
+    toast(`Saved ${done} invoice${done === 1 ? "" : "s"} for ${periodLabel(period)}. Download the PDFs from the Invoice log.`);
+  } catch (e) { toast(e && e.code === "taken" ? `Invoice #${e.n} already exists, so I stopped after ${done}. Check the numbers and try again.` : `Saved ${done} of ${fresh.length}. The rest didn't save. Try again.`); }
+  finally { savingAll = false; renderCalMonth(); }
+}
+function openInvoice(n) {
+  const r = S.invoices.find(i => +i.number === +n); if (!r) return;
+  const c = clientBy(r.code);
+  S.draft = {editingNumber:+r.number, code:r.code, period:r.period, number:+r.number, numberTouched:true, invoiceDate:r.invoiceDate, dueDate:r.dueDate,
+    sessions:(r.sessions && r.sessions.length) ? r.sessions.map(s => ({...s})) : genSessions(c, r.period), extras:(r.extras || []).map(x => ({...x})), travelOn:r.travelOn !== false, calNote:""};
+  setTab("build"); renderBuilderForm();
+  if (!c) toast(`${r.clientName} isn't in your client list any more, so this invoice can only be downloaded from the log.`);
+}
+
+/* ---------- log ---------- */
+function renderLog() {
+  const yr = String(new Date().getFullYear());
+  const unpaid = S.invoices.filter(i => i.status !== "paid");
+  const paidY = S.invoices.filter(i => i.status === "paid" && String(i.paidOn || i.invoiceDate || "").startsWith(yr));
+  const allY = S.invoices.filter(i => String(i.invoiceDate || "").startsWith(yr));
+  $("s-out").textContent = money(sum(unpaid.map(i => i.total)));
+  $("s-out-n").textContent = unpaid.length ? `${unpaid.length} unpaid invoice${unpaid.length === 1 ? "" : "s"}` : "No unpaid invoices";
+  $("s-paid-l").textContent = `Paid in ${yr}`; $("s-paid").textContent = money(sum(paidY.map(i => i.total))); $("s-paid-n").textContent = `${paidY.length} invoice${paidY.length === 1 ? "" : "s"}`;
+  $("s-all").textContent = money(sum(allY.map(i => i.total))); $("s-all-n").textContent = `${allY.length} invoice${allY.length === 1 ? "" : "s"} dated ${yr}`;
+  const cols = TEAM ? 10 : 8;
+  $("log-head").innerHTML = `<tr><th>#</th><th>Client</th><th>Month</th><th>Invoice date</th><th>Due</th><th class="num">Total</th>${TEAM ? `<th class="num">Team pay</th><th class="num">Keeps</th>` : ""}<th>Status</th><th></th></tr>`;
+  const cs = $("f-logclient"); const names = [...new Set(S.invoices.map(i => i.clientName))].sort();
+  cs.innerHTML = `<option value="">All clients</option>` + names.map(n => `<option ${n === S.logClient ? "selected" : ""}>${esc(n)}</option>`).join("");
+  document.querySelectorAll("#seg-log button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.f === S.logFilter)));
+  const today = todayISO();
+  const rows = S.invoices.filter(i => (S.logFilter === "all" || (S.logFilter === "paid" ? i.status === "paid" : i.status !== "paid")) && (!S.logClient || i.clientName === S.logClient))
+    .sort((a, b) => (+b.number) - (+a.number));
+  const body = $("log");
+  if (!S.live) { body.innerHTML = `<tr><td colspan="${cols}" class="empty">Your invoice log loads when this page is opened signed in to claude.ai.</td></tr>`; return; }
+  if (!rows.length) { body.innerHTML = `<tr><td colspan="${cols}" class="empty">${S.invoices.length ? "No invoices match this filter." : "No invoices yet. Build one under New invoice and press Save to log."}</td></tr>`; return; }
+  body.innerHTML = rows.map(i => {
+    const late = i.status !== "paid" && i.dueDate && i.dueDate < today;
+    if (S.delConfirm === +i.number) return `<tr class="rowconfirm"><td colspan="${cols - 2}">Delete invoice #${esc(i.number)} (${esc(i.clientName)}, ${money(i.total)})? This can't be undone.</td><td colspan="2" class="acts"><button class="btn small" data-act="nodel">Keep it</button><button class="btn small dark" data-act="yesdel" data-n="${esc(i.number)}">Delete</button></td></tr>`;
+    const pay = TEAM ? invoicePay(i).payout : 0;
+    return `<tr>
+      <td><b>${esc(i.number)}</b></td><td>${esc(i.clientName)}</td><td>${esc(periodLabel(i.period))}</td><td>${esc(longDate(i.invoiceDate))}</td>
+      <td>${esc(longDate(i.dueDate))}${late ? `<div class="sub" style="color:var(--danger)">Past due</div>` : ""}</td>
+      <td class="num"><b>${money(i.total)}</b></td>
+      ${TEAM ? `<td class="num">${money(pay)}</td><td class="num">${money(i.total - pay)}</td>` : ""}
+      <td><button class="pill ${i.status === "paid" ? "paid" : "unpaid"}" data-act="toggle" data-n="${esc(i.number)}" title="Click to mark ${i.status === "paid" ? "unpaid" : "paid"}">${i.status === "paid" ? "Paid" : "Unpaid"}</button>${i.status === "paid" && i.paidOn ? `<div class="sub">${esc(longDate(i.paidOn))}</div>` : ""}</td>
+      <td class="acts"><button class="btn small" data-act="open" data-n="${esc(i.number)}">Open</button><button class="btn small" data-act="pdf" data-n="${esc(i.number)}" ${S.dl ? "" : "disabled"}>PDF</button><button class="btn small ghost danger" data-act="del" data-n="${esc(i.number)}" aria-label="Delete invoice ${esc(i.number)}">Delete</button></td>
+    </tr>`;
+  }).join("");
+}
+$("seg-log").addEventListener("click", e => { const b = e.target.closest("button[data-f]"); if (!b) return; S.logFilter = b.dataset.f; renderLog(); });
+$("f-logclient").addEventListener("change", e => { S.logClient = e.target.value; renderLog(); });
+$("log").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return; const n = +b.dataset.n; const r = S.invoices.find(i => +i.number === n);
+  const act = b.dataset.act;
+  if (act === "open") openInvoice(n);
+  else if (act === "pdf" && r) downloadPDF(r, `Invoice_${r.number}_${slug(r.clientName)}_${slug(periodLabel(r.period))}.pdf`);
+  else if (act === "del") { S.delConfirm = n; renderLog(); }
+  else if (act === "nodel") { S.delConfirm = null; renderLog(); }
+  else if (act === "yesdel") { S.delConfirm = null; try { await S.db.doc("invoices/" + n).delete(); toast(`Deleted invoice #${n}`); } catch (e2) { toast("That didn't delete. Try again."); renderLog(); } }
+  else if (act === "toggle" && r) {
+    const paid = r.status !== "paid"; b.disabled = true;
+    try { await S.db.doc("invoices/" + n).update({status:paid ? "paid" : "unpaid", paidOn:paid ? todayISO() : ""}); toast(paid ? `Marked #${n} paid` : `Marked #${n} unpaid`); }
+    catch (e2) { toast("That didn't save. Try again."); b.disabled = false; }
+  }
+});
+
+/* ---------- payroll (team) ---------- */
+function payrollData(p) {
+  const invs = S.invoices.filter(i => i.period === p);
+  const by = {}; let missing = [];
+  invs.forEach(i => {
+    const r = invoicePay(i); missing = missing.concat(r.missing.map(m => ({...m, client:i.clientName, number:i.number})));
+    r.rows.forEach(x => {
+      const k = x.t || "__" + x.name; const R = by[k] = by[k] || {name:x.name, t:x.t, classes:0, hours:0, pay:0, travel:0, lines:[]};
+      R.classes += x.classes; R.hours += x.hours; R.pay += x.pay; R.travel += x.travel;
+      x.lines.forEach(l => R.lines.push({...l, client:i.clientName, number:i.number}));
+      if (x.travel) R.lines.push({client:i.clientName, number:i.number, loc:"Gas & toll", travel:x.travel});
+    });
+  });
+  const rows = Object.values(by).map(R => ({...R, hours:r2(R.hours), pay:r2(R.pay), travel:r2(R.travel), total:r2(R.pay + R.travel)})).sort((a, b) => b.total - a.total);
+  const billed = r2(sum(invs.map(i => i.total))); const team = r2(sum(rows.map(r => r.total)));
+  return {invs, rows, billed, team, keep:r2(billed - team), missing};
+}
+function renderPayroll() {
+  if (!TEAM) return;
+  if (!S.payPeriod) S.payPeriod = defaultPeriod();
+  $("p-period").value = S.payPeriod;
+  const D = payrollData(S.payPeriod);
+  $("p-billed").textContent = money(D.billed); $("p-billed-n").textContent = `${D.invs.length} invoice${D.invs.length === 1 ? "" : "s"} for ${periodLabel(S.payPeriod)}`;
+  $("p-team").textContent = money(D.team); $("p-team-n").textContent = `${D.rows.length} ${D.rows.length === 1 ? "person" : "people"}`;
+  $("p-keep").textContent = money(D.keep); $("p-keep-n").textContent = `${pct(D.keep, D.billed)} of what was billed`;
+  const w = $("p-warn");
+  if (D.missing.length) { const who = [...new Set(D.missing.map(m => `${m.name} (${m.client}, ${m.loc})`))]; w.hidden = false; w.textContent = `${D.missing.length} class${D.missing.length === 1 ? " has" : "es have"} no pay rate: ${who.join("; ")}. Add the rate under Team. Payroll uses it right away.`; }
+  else w.hidden = true;
+  const body = $("p-body");
+  if (!D.invs.length) { body.innerHTML = `<tr><td colspan="6" class="empty">No invoices saved for ${esc(periodLabel(S.payPeriod))} yet. Save them under New invoice and payroll fills in here.</td></tr>`; return; }
+  body.innerHTML = D.rows.map(R => `<tr><td><b>${esc(R.name)}</b></td><td class="num">${R.classes}</td><td class="num">${fq(R.hours)}</td><td class="num">${money(R.pay)}</td><td class="num">${R.travel ? money(R.travel) : "—"}</td><td class="num"><b>${money(R.total)}</b></td></tr>` +
+    R.lines.map(l => l.travel ? `<tr class="detail"><td>${esc(l.client)} · gas &amp; toll (#${esc(l.number)})</td><td></td><td></td><td></td><td class="num">${money(l.travel)}</td><td></td></tr>`
+      : `<tr class="detail"><td>${esc(l.client)} · ${esc(l.loc)} (${esc(fmtDates(l.dates.slice().sort()))})</td><td class="num">${l.dates.length}</td><td class="num">${fq(l.hours)}</td><td class="num">${l.rate == null ? "No rate" : `${money(l.pay)} <span class="sub">@ ${money(l.rate)}</span>`}</td><td></td><td></td></tr>`).join("")
+  ).join("") + `<tr class="foot"><td>Total</td><td class="num">${sum(D.rows.map(r => r.classes))}</td><td class="num">${fq(sum(D.rows.map(r => r.hours)))}</td><td class="num">${money(sum(D.rows.map(r => r.pay)))}</td><td class="num">${money(sum(D.rows.map(r => r.travel)))}</td><td class="num">${money(D.team)}</td></tr>`;
+}
+if (TEAM) {
+  $("p-period").addEventListener("change", e => { if (e.target.value) { S.payPeriod = e.target.value; renderPayroll(); } });
+  $("p-csv").addEventListener("click", () => {
+    const D = payrollData(S.payPeriod || defaultPeriod());
+    const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [["Teacher","Client","Location","Invoice","Dates","Classes","Hours","Pay rate","Class pay","Gas & toll","Total"].map(q).join(",")];
+    D.rows.forEach(R => R.lines.forEach(l => lines.push(l.travel
+      ? [R.name, l.client, "Gas & toll", l.number, "", "", "", "", "", r2(l.travel).toFixed(2), r2(l.travel).toFixed(2)].map(q).join(",")
+      : [R.name, l.client, l.loc, l.number, l.dates.slice().sort().join(" "), l.dates.length, fq(l.hours), l.rate == null ? "" : r2(l.rate).toFixed(2), r2(l.pay).toFixed(2), "", r2(l.pay).toFixed(2)].map(q).join(","))));
+    D.rows.forEach(R => lines.push([R.name + " — total", "", "", "", "", R.classes, fq(R.hours), "", R.pay.toFixed(2), R.travel.toFixed(2), R.total.toFixed(2)].map(q).join(",")));
+    lines.push(["Billed to schools", "", "", "", "", "", "", "", "", "", D.billed.toFixed(2)].map(q).join(","));
+    lines.push(["Company keeps", "", "", "", "", "", "", "", "", "", D.keep.toFixed(2)].map(q).join(","));
+    saveFile(`Payroll_${slug(periodLabel(S.payPeriod))}.csv`, lines.join("\r\n"), "CSV");
+  });
+}
+
+/* ---------- team editor ---------- */
+function renderTeam() {
+  if (!TEAM) return;
+  const list = S.teachers.slice().sort((a, b) => (a.active === false) - (b.active === false) || a.name.localeCompare(b.name));
+  if (!S.tSel && list.length) S.tSel = list[0].id;
+  $("tlist").innerHTML = list.map(t => `<button type="button" data-tid="${esc(t.id)}" aria-current="${t.id === S.tSel && !S.tEdit?.isNew}"><span>${esc(t.name)}</span><span class="sub">${t.active === false ? "inactive" : (t.rate !== "" && t.rate != null ? money(t.rate) + "/hr" : "per school")}</span></button>`).join("") || `<p class="hint">No teachers yet.</p>`;
+  if (!S.tEdit || (!S.tEdit.isNew && S.tEdit.id !== S.tSel)) { const t = teacherBy(S.tSel); S.tEdit = t ? JSON.parse(JSON.stringify(t)) : null; S.tDelConfirm = false; }
+  renderTEditor();
+}
+function renderTEditor() {
+  const t = S.tEdit, box = $("teditor");
+  if (!t) { box.innerHTML = `<p class="hint">${S.live ? "Add yourself and your staff to assign classes and work out pay." : "Your team loads when this page is opened signed in to claude.ai."}</p>`; return; }
+  t.rates = t.rates || {};
+  const locRows = sortedClients().flatMap(c => (c.locations || []).map(L => ({c, L, k:`${c.code}|${L.name}`})));
+  box.innerHTML = `
+    <div class="panel-h"><h2>${t.isNew ? "New teacher" : esc(t.name)}</h2><p class="hint">Pay applies to invoices you save from now on.</p></div>
+    <div class="grid">
+      <div class="field"><label for="t-name">Name</label><input type="text" id="t-name" data-tk="name" value="${esc(t.name)}"></div>
+      <div class="field"><label for="t-rate">Usual hourly pay</label><input type="number" id="t-rate" data-tk="rate" value="${esc(t.rate ?? "")}" step="0.01" min="0" placeholder="e.g. 45"></div>
+      <div class="field"><label for="t-alias">Other names on your calendar</label><input type="text" id="t-alias" data-tk="aliases" value="${esc((t.aliases || []).join(", "))}" placeholder="e.g. Mr. J, JA"></div>
+      <div class="field" style="justify-content:flex-end"><label class="travel" for="t-active" style="margin:0"><input type="checkbox" id="t-active" data-tk="active" ${t.active !== false ? "checked" : ""}> Active (shows in class lists)</label></div>
+    </div>
+    <p class="hint" style="margin-top:8px">When a calendar event names this person, by full name, first name or one of the names above, that class is theirs. Separate extra names with commas.</p>
+    <div class="panel-h section-gap"><h3>Pay by location</h3><p class="hint">Leave blank to use the usual hourly pay.</p></div>
+    <div class="rates">${locRows.map(({c, L, k}, i) => `<div class="lname"><label for="tr-${i}">${esc(c.name)} · ${esc(L.name)}</label><span class="sub">School pays ${money(L.rate)}/${esc((UNIT[c.unit] || UNIT.hour).per)}</span></div>
+      <input type="number" id="tr-${i}" data-rk="${esc(k)}" value="${esc(t.rates[k] ?? "")}" step="0.01" min="0" placeholder="${t.rate !== "" && t.rate != null ? esc(r2(t.rate)) : "—"}">`).join("") || `<p class="hint">Add clients first.</p>`}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center">
+      <button class="btn primary" type="button" id="t-save" ${S.live ? "" : "disabled"}>Save teacher</button>
+      ${t.isNew ? `<button class="btn ghost" type="button" id="t-cancel">Cancel</button>` : `<button class="btn ghost danger" type="button" id="t-del" ${S.live ? "" : "disabled"}>Delete teacher</button>`}
+    </div>
+    ${S.tDelConfirm ? `<div class="confirm" style="margin-top:12px;background:var(--danger-bg);color:var(--danger)"><span>Delete ${esc(t.name)}? Saved invoices keep their name and pay. To keep them on file, untick Active instead.</span><button class="btn small" type="button" id="t-delno">Keep</button><button class="btn small dark" type="button" id="t-delyes">Delete</button></div>` : ""}`;
+}
+if (TEAM) {
+  $("tlist").addEventListener("click", e => { const b = e.target.closest("button[data-tid]"); if (!b) return; S.tSel = b.dataset.tid; S.tEdit = null; renderTeam(); });
+  $("t-add").addEventListener("click", () => { S.tEdit = {isNew:true, name:"", rate:"", active:true, rates:{}}; S.tDelConfirm = false; $("tlist").querySelectorAll("button").forEach(b => b.setAttribute("aria-current", "false")); renderTEditor(); $("t-name").focus(); });
+  $("teditor").addEventListener("input", e => {
+    const el = e.target, t = S.tEdit; if (!t) return;
+    if (el.dataset.tk === "name") t.name = el.value;
+    if (el.dataset.tk === "rate") t.rate = el.value === "" ? "" : +el.value;
+    if (el.dataset.tk === "aliases") t.aliases = el.value.split(",").map(x => x.trim()).filter(Boolean);
+    if (el.dataset.rk) { if (el.value === "") delete t.rates[el.dataset.rk]; else t.rates[el.dataset.rk] = +el.value; }
+  });
+  $("teditor").addEventListener("change", e => { if (e.target.dataset.tk === "active") S.tEdit.active = e.target.checked; });
+  $("teditor").addEventListener("click", async e => {
+    const el = e.target, t = S.tEdit; if (!t) return;
+    if (el.id === "t-cancel") { S.tEdit = null; renderTeam(); return; }
+    if (el.id === "t-del") { S.tDelConfirm = true; renderTEditor(); return; }
+    if (el.id === "t-delno") { S.tDelConfirm = false; renderTEditor(); return; }
+    if (el.id === "t-delyes") { try { await S.db.doc("teachers/" + t.id).delete(); toast(`Deleted ${t.name}`); S.tSel = null; S.tEdit = null; S.tDelConfirm = false; } catch (e2) { toast("That didn't delete. Try again."); } return; }
+    if (el.id === "t-save") {
+      const name = String(t.name || "").trim(); if (!name) { toast("Give the teacher a name."); $("t-name").focus(); return; }
+      let id = t.id; if (!id) { const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "teacher"; id = base; let k = 2; while (teacherBy(id)) id = `${base}-${k++}`; }
+      const rec = {name, rate:t.rate === "" || t.rate == null ? "" : +t.rate, active:t.active !== false, rates:t.rates || {}, aliases:(t.aliases || []).filter(Boolean)};
+      el.disabled = true;
+      try { await S.db.collection("teachers").doc(id).set(rec); S.tSel = id; S.tEdit = null; toast(`Saved ${name}`); }
+      catch (e2) { toast("That didn't save. Try again."); el.disabled = false; }
+    }
+  });
+}
+
+/* ---------- clients ---------- */
+function renderClients() {
+  const list = sortedClients();
+  if (!S.cSel && list.length) S.cSel = list[0].code;
+  $("clist").innerHTML = list.map(c => `<button type="button" data-code="${esc(c.code)}" aria-current="${c.code === S.cSel && !S.cEdit?.isNew}"><span>${esc(c.name)}</span><span class="sub">${esc(UNIT[c.unit]?.per ? "per " + UNIT[c.unit].per : "")}</span></button>`).join("") || `<p class="hint">No clients yet.</p>`;
+  if (!S.cEdit || (!S.cEdit.isNew && S.cEdit.code !== S.cSel)) { const c = clientBy(S.cSel); S.cEdit = c ? JSON.parse(JSON.stringify(c)) : null; S.cDelConfirm = false; }
+  renderCEditor(); renderBEditor();
+}
+function renderCEditor() {
+  const c = S.cEdit, box = $("ceditor");
+  if (!c) { box.innerHTML = `<p class="hint">${S.live ? "Add a client to get started." : "Clients load when this page is opened signed in to claude.ai."}</p>`; return; }
+  const u = UNIT[c.unit] || UNIT.hour;
+  box.innerHTML = `
+    <div class="panel-h"><h2>${c.isNew ? "New client" : esc(c.name)}</h2><p class="hint">Changes apply to new invoices. Saved invoices keep the numbers they were saved with.</p></div>
+    <div class="grid">
+      <div class="field"><label for="c-name">Name on invoice</label><input type="text" id="c-name" data-c="name" value="${esc(c.name)}"></div>
+      <div class="field"><label for="c-code">Short code</label><input type="text" id="c-code" data-c="code" value="${esc(c.code)}" ${c.isNew ? "" : "disabled"} placeholder="e.g. YM"></div>
+      <div class="field"><label for="c-unit">Billed per</label><select id="c-unit" data-c="unit">${Object.keys(UNIT).map(k => `<option value="${k}" ${c.unit === k ? "selected" : ""}>${UNIT[k].per}</option>`).join("")}</select></div>
+      <div class="field"><label for="c-order">List order</label><input type="number" id="c-order" data-c="order" value="${esc(c.order ?? "")}" step="1"></div>
+      <div class="field"><label for="c-billorg">Bill to</label><input type="text" id="c-billorg" data-c="billToOrg" value="${esc(c.billToOrg)}"></div>
+      <div class="field"><label for="c-billname">Bill to contact</label><input type="text" id="c-billname" data-c="billToName" value="${esc(c.billToName)}"></div>
+      <div class="field"><label for="c-travel">Gas &amp; toll per visit day</label><input type="number" id="c-travel" data-c="travelPerVisit" value="${esc(c.travelPerVisit || 0)}" step="0.01" min="0"></div>
+      ${c.unit !== "hour" ? `<div class="field"><label for="c-itemname">Line item name</label><input type="text" id="c-itemname" data-c="itemName" value="${esc(c.itemName || "")}"></div>` : ""}
+    </div>
+    <div class="field" style="margin-top:12px"><label for="c-desc">Line description</label><textarea id="c-desc" data-c="itemDesc">${esc(c.itemDesc || "")}</textarea></div>
+    <div class="panel-h section-gap"><h3>${c.unit === "student" ? "Lesson nights" : c.unit === "service" ? "Services" : "Locations"}</h3><p class="hint">Billed ${esc(u.many)} per ${c.unit === "hour" ? "class (sessions under an hour bill as 1)" : c.unit === "student" ? "night (usual student count)" : "Sunday"}.${TEAM ? " Rate is what the school pays." : ""}</p></div>
+    <div id="c-locs">${(c.locations || []).map((L, i) => `<div class="lrow${TEAM ? " team" : ""}">
+      <div class="field"><label for="l-name-${i}">Name</label><input type="text" id="l-name-${i}" data-l="${i}" data-k="name" value="${esc(L.name)}"></div>
+      <div class="field"><label for="l-day-${i}">Day</label><select id="l-day-${i}" data-l="${i}" data-k="day">${DAYS.map((dn, di) => `<option value="${di}" ${+L.day === di ? "selected" : ""}>${dn}</option>`).join("")}</select></div>
+      <div class="field"><label for="l-start-${i}">Start</label><input type="time" id="l-start-${i}" data-l="${i}" data-k="start" value="${esc(L.start || "")}"></div>
+      <div class="field"><label for="l-end-${i}">End</label><input type="time" id="l-end-${i}" data-l="${i}" data-k="end" value="${esc(L.end || "")}"></div>
+      <div class="field"><label for="l-qty-${i}">${esc(u.many)}</label><input type="number" id="l-qty-${i}" data-l="${i}" data-k="qty" value="${esc(L.qty)}" step="any" min="0"></div>
+      <div class="field"><label for="l-rate-${i}">${TEAM ? "School rate" : "Rate"}</label><input type="number" id="l-rate-${i}" data-l="${i}" data-k="rate" value="${esc(L.rate)}" step="0.01" min="0"></div>
+      ${TEAM ? `<div class="field"><label for="l-teacher-${i}">Usual teacher</label><select id="l-teacher-${i}" data-l="${i}" data-k="teacher">${teacherOptions(L.teacher || "")}</select></div>` : ""}
+      <button class="x" type="button" data-ldel="${i}" aria-label="Remove ${esc(L.name)}">×</button></div>`).join("")}</div>
+    <button class="btn small" type="button" id="c-addloc" style="margin-top:8px">+ Add ${c.unit === "hour" ? "location" : c.unit === "student" ? "night" : "service day"}</button>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center">
+      <button class="btn primary" type="button" id="c-save" ${S.live ? "" : "disabled"}>Save client</button>
+      ${c.isNew ? `<button class="btn ghost" type="button" id="c-cancel">Cancel</button>` : `<button class="btn ghost danger" type="button" id="c-del" ${S.live ? "" : "disabled"}>Delete client</button>`}
+    </div>
+    ${S.cDelConfirm ? `<div class="confirm" style="margin-top:12px;background:var(--danger-bg);color:var(--danger)"><span>Delete ${esc(c.name)}? Saved invoices stay in your log.</span><button class="btn small" type="button" id="c-delno">Keep</button><button class="btn small dark" type="button" id="c-delyes">Delete</button></div>` : ""}`;
+}
+$("clist").addEventListener("click", e => { const b = e.target.closest("button[data-code]"); if (!b) return; S.cSel = b.dataset.code; S.cEdit = null; renderClients(); });
+$("c-add").addEventListener("click", () => { S.cEdit = {isNew:true, name:"", code:"", unit:"hour", order:(S.clients.length + 1), billToOrg:"", billToName:"", travelPerVisit:0, itemDesc:"Pre-School Music instruction on rhythm, pitch, and coordination using singing, percussion, and movement etc.", locations:[{name:"", day:1, start:"", end:"", qty:1, rate:0, teacher:""}]}; S.cDelConfirm = false; $("clist").querySelectorAll("button").forEach(b => b.setAttribute("aria-current", "false")); renderCEditor(); $("c-name").focus(); });
+$("ceditor").addEventListener("input", e => {
+  const t = e.target, c = S.cEdit; if (!c) return;
+  if (t.dataset.c) { const k = t.dataset.c; c[k] = (k === "travelPerVisit" || k === "order") ? (t.value === "" ? "" : +t.value) : t.value; }
+  if (t.dataset.l != null) { const L = c.locations[+t.dataset.l]; const k = t.dataset.k; L[k] = (k === "qty" || k === "rate" || k === "day") ? +t.value : t.value; }
+});
+$("ceditor").addEventListener("change", e => {
+  if (e.target.id === "c-unit") { S.cEdit.unit = e.target.value; renderCEditor(); }
+  if (e.target.dataset.k === "teacher" || e.target.dataset.k === "day") { const L = S.cEdit.locations[+e.target.dataset.l]; L[e.target.dataset.k] = e.target.dataset.k === "day" ? +e.target.value : e.target.value; }
+});
+$("ceditor").addEventListener("click", async e => {
+  const t = e.target, c = S.cEdit; if (!c) return;
+  const ld = t.closest("[data-ldel]"); if (ld) { c.locations.splice(+ld.dataset.ldel, 1); renderCEditor(); return; }
+  if (t.id === "c-addloc") { c.locations = c.locations || []; c.locations.push({name:"", day:1, start:"", end:"", qty:1, rate:c.locations[0]?.rate || 0, teacher:c.locations[0]?.teacher || ""}); renderCEditor(); return; }
+  if (t.id === "c-cancel") { S.cEdit = null; renderClients(); return; }
+  if (t.id === "c-del") { S.cDelConfirm = true; renderCEditor(); return; }
+  if (t.id === "c-delno") { S.cDelConfirm = false; renderCEditor(); return; }
+  if (t.id === "c-delyes") { try { await S.db.doc("clients/" + c.code).delete(); toast(`Deleted ${c.name}`); S.cSel = null; S.cEdit = null; S.cDelConfirm = false; } catch (e2) { toast("That didn't delete. Try again."); } return; }
+  if (t.id === "c-save") {
+    const code = String(c.code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (!String(c.name || "").trim()) { toast("Give the client a name."); $("c-name").focus(); return; }
+    if (!code) { toast("Give the client a short code, like YM."); $("c-code").focus(); return; }
+    if (c.isNew && clientBy(code)) { toast(`The code ${code} is already used by ${clientBy(code).name}.`); return; }
+    const rec = {code, name:c.name.trim(), unit:c.unit, order:c.order === "" ? 99 : +c.order, billToOrg:c.billToOrg || "", billToName:c.billToName || "", travelPerVisit:+c.travelPerVisit || 0, itemName:c.itemName || "", itemDesc:c.itemDesc || "",
+      locations:(c.locations || []).filter(L => String(L.name || "").trim()).map(L => { const o = {name:L.name.trim(), day:+L.day, start:L.start || "", end:L.end || "", qty:+L.qty || 0, rate:+L.rate || 0}; if (TEAM) o.teacher = L.teacher || ""; return o; })};
+    t.disabled = true;
+    try { await S.db.collection("clients").doc(code).set(rec); S.cSel = code; S.cEdit = null; toast(`Saved ${rec.name}`); }
+    catch (e2) { toast("That didn't save. Try again."); t.disabled = false; }
+  }
+});
+
+/* ---------- business details ---------- */
+function renderBEditor() {
+  const b = S.biz, box = $("beditor");
+  box.innerHTML = `
+    <div class="panel-h"><h2>${TEAM ? "Company details" : "Your business"}</h2><p class="hint">Printed at the bottom of every invoice.</p></div>
+    <div class="grid">
+      <div class="field"><label for="b-company">Business name</label><input type="text" id="b-company" value="${esc(b.company)}"></div>
+      <div class="field"><label for="b-phone">Phone</label><input type="text" id="b-phone" value="${esc(b.phone)}"></div>
+      <div class="field"><label for="b-a1">Street address</label><input type="text" id="b-a1" value="${esc(b.address1)}"></div>
+      <div class="field"><label for="b-a2">City, province, postal code</label><input type="text" id="b-a2" value="${esc(b.address2)}"></div>
+      <div class="field"><label for="b-a3">Country</label><input type="text" id="b-a3" value="${esc(b.address3)}"></div>
+      <div class="field"><label for="b-due">Payment due after (days)</label><input type="number" id="b-due" value="${esc(b.dueDays)}" min="0" step="1"></div>
+      <div class="field"><label for="b-first">First invoice number</label><input type="number" id="b-first" value="${esc(b.firstNumber)}" min="1" step="1"></div>
+      ${TEAM ? `<div class="field"><label for="b-travel">Gas &amp; toll money goes to</label><select id="b-travel"><option value="teacher" ${b.travelTo !== "company" ? "selected" : ""}>The teacher who taught that day</option><option value="company" ${b.travelTo === "company" ? "selected" : ""}>The company</option></select></div>` : ""}
+    </div>
+    <p class="hint" style="margin-top:8px">The first invoice number is only used until your log has an invoice in it. After that, numbers continue from the highest one.</p>
+    <div style="margin-top:14px"><button class="btn primary" type="button" id="b-save-biz" ${S.live ? "" : "disabled"}>Save details</button></div>`;
+}
+$("beditor").addEventListener("click", async e => {
+  if (e.target.id !== "b-save-biz") return;
+  const v = id => $(id).value.trim();
+  const rec = {company:v("b-company"), phone:v("b-phone"), address1:v("b-a1"), address2:v("b-a2"), address3:v("b-a3"), dueDays:Math.max(0, parseInt(v("b-due"), 10) || 0), firstNumber:Math.max(1, parseInt(v("b-first"), 10) || 1), travelTo:TEAM ? $("b-travel").value : (S.biz.travelTo || "teacher")};
+  e.target.disabled = true;
+  try { await S.db.doc("settings/business").set(rec); toast("Saved your details"); } catch (e2) { toast("That didn't save. Try again."); }
+  finally { e.target.disabled = !S.live; }
+});
+
+/* ---------- all income ---------- */
+const STREAM_SUGGEST = ["Card sales", "Gigs & events", "Private lessons", "Royalties", "Other"];
+S.income = []; S.incYear = String(new Date().getFullYear()); S.incDel = null;
+const yearOf = s => String(s || "").slice(0, 4);
+function streamsList() { return [...new Set([...sortedClients().map(c => c.name), ...S.income.map(x => x.stream), ...STREAM_SUGGEST].filter(Boolean))]; }
+function incomeData(y) {
+  const invs = S.invoices.filter(i => yearOf(i.invoiceDate) === y);
+  const other = S.income.filter(x => yearOf(x.date) === y);
+  const by = {};
+  const row = n => by[n] = by[n] || {name:n, invoiced:0, unpaid:0, other:0};
+  invs.forEach(i => { const R = row(i.clientName || "Other"); R.invoiced += +i.total || 0; if (i.status !== "paid") R.unpaid += +i.total || 0; });
+  other.forEach(x => { row(x.stream || "Other").other += +x.amount || 0; });
+  const rows = Object.values(by).map(R => ({...R, invoiced:r2(R.invoiced), unpaid:r2(R.unpaid), other:r2(R.other), total:r2(R.invoiced + R.other)})).sort((a, b) => b.total - a.total);
+  return {invs, other, rows, invoiced:r2(sum(invs.map(i => i.total))), unpaid:r2(sum(invs.filter(i => i.status !== "paid").map(i => i.total))),
+    otherTotal:r2(sum(other.map(x => x.amount))), total:r2(sum(rows.map(r => r.total)))};
+}
+function renderIncome() {
+  const years = [...new Set([String(new Date().getFullYear()), S.incYear, ...S.invoices.map(i => yearOf(i.invoiceDate)), ...S.income.map(x => yearOf(x.date))].filter(y => /^\d{4}$/.test(y)))].sort().reverse();
+  $("i-year").innerHTML = years.map(y => `<option ${y === S.incYear ? "selected" : ""}>${esc(y)}</option>`).join("");
+  $("n-streams").innerHTML = streamsList().map(n => `<option value="${esc(n)}"></option>`).join("");
+  if (!$("n-date").value) $("n-date").value = todayISO();
+  $("n-save").disabled = !S.live;
+  const D = incomeData(S.incYear);
+  $("i-total").textContent = money(D.total);
+  $("i-total-n").textContent = `${D.rows.length} income stream${D.rows.length === 1 ? "" : "s"} in ${S.incYear}`;
+  $("i-inv").textContent = money(D.invoiced);
+  $("i-inv-n").textContent = D.invs.length ? (D.unpaid ? `${money(D.unpaid)} not paid yet` : `${D.invs.length} invoice${D.invs.length === 1 ? "" : "s"}, all paid`) : "No invoices dated this year";
+  $("i-other").textContent = money(D.otherTotal);
+  $("i-other-n").textContent = `${D.other.length} entr${D.other.length === 1 ? "y" : "ies"}`;
+  const sb = $("i-streams");
+  if (!S.live) sb.innerHTML = `<tr><td colspan="5" class="empty">Your income loads when this page is opened signed in to claude.ai.</td></tr>`;
+  else if (!D.rows.length) sb.innerHTML = `<tr><td colspan="5" class="empty">Nothing for ${esc(S.incYear)} yet. Save invoices or add income above.</td></tr>`;
+  else sb.innerHTML = D.rows.map(R => `<tr><td><b>${esc(R.name)}</b></td><td class="num">${R.invoiced ? money(R.invoiced) : "—"}</td><td class="num">${R.unpaid ? `<span style="color:var(--due);font-weight:700">${money(R.unpaid)}</span>` : "—"}</td><td class="num">${R.other ? money(R.other) : "—"}</td><td class="num"><b>${money(R.total)}</b></td></tr>`).join("") +
+    `<tr class="foot"><td>All streams</td><td class="num">${money(D.invoiced)}</td><td class="num">${money(D.unpaid)}</td><td class="num">${money(D.otherTotal)}</td><td class="num">${money(D.total)}</td></tr>`;
+  const lb = $("i-list");
+  const list = D.other.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  if (!list.length) { lb.innerHTML = `<tr><td colspan="6" class="empty">No income without an invoice in ${esc(S.incYear)}.</td></tr>`; return; }
+  lb.innerHTML = list.map(x => S.incDel === x.id
+    ? `<tr class="rowconfirm"><td colspan="4">Delete ${money(x.amount)} from ${esc(x.stream)} (${esc(longDate(x.date))})?</td><td colspan="2" class="acts"><button class="btn small" data-iact="nodel">Keep it</button><button class="btn small dark" data-iact="yesdel" data-id="${esc(x.id)}">Delete</button></td></tr>`
+    : `<tr><td>${esc(longDate(x.date))}</td><td>${esc(x.stream)}</td><td>${esc(x.desc || "")}</td><td>${esc(x.method || "")}</td><td class="num"><b>${money(x.amount)}</b></td><td class="acts"><button class="btn small ghost danger" data-iact="del" data-id="${esc(x.id)}">Delete</button></td></tr>`).join("");
+}
+$("i-year").addEventListener("change", e => { S.incYear = e.target.value; S.incDel = null; renderIncome(); });
+$("n-save").addEventListener("click", async e => {
+  const date = $("n-date").value, stream = $("n-stream").value.trim(), desc = $("n-desc").value.trim(), amount = r2($("n-amount").value), method = $("n-method").value;
+  if (!date) { toast("Pick the date you got paid."); $("n-date").focus(); return; }
+  if (!stream) { toast("Say which income stream it's from, like Card sales."); $("n-stream").focus(); return; }
+  if (!(amount > 0)) { toast("Enter the amount."); $("n-amount").focus(); return; }
+  if (!S.db) return;
+  const id = "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  e.target.disabled = true;
+  try {
+    await S.db.collection("income").doc(id).set({date, stream, desc, amount, method, savedAt:new Date().toISOString()});
+    $("n-desc").value = ""; $("n-amount").value = "";
+    if (yearOf(date) !== S.incYear) S.incYear = yearOf(date);
+    toast(`Added ${money(amount)} to ${stream}`);
+  } catch (e2) { toast("That didn't save. Check your connection and try again."); }
+  finally { e.target.disabled = !S.live; }
+});
+$("i-list").addEventListener("click", async e => {
+  const b = e.target.closest("[data-iact]"); if (!b) return; const act = b.dataset.iact;
+  if (act === "del") { S.incDel = b.dataset.id; renderIncome(); }
+  else if (act === "nodel") { S.incDel = null; renderIncome(); }
+  else if (act === "yesdel") { S.incDel = null; try { await S.db.doc("income/" + b.dataset.id).delete(); toast("Deleted"); } catch (e2) { toast("That didn't delete. Try again."); renderIncome(); } }
+});
+$("i-csv").addEventListener("click", () => {
+  const y = S.incYear, D = incomeData(y);
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [[`All income ${y}`].map(q).join(","), "", ["Date", "Stream", "What for", "Invoice #", "Status / paid by", "Amount"].map(q).join(",")];
+  const all = [...D.invs.map(i => ({date:i.invoiceDate, stream:i.clientName, what:i.title, num:i.number, how:i.status === "paid" ? `Paid ${i.paidOn || ""}`.trim() : "Not paid yet", amt:+i.total || 0})),
+    ...D.other.map(x => ({date:x.date, stream:x.stream, what:x.desc || "", num:"", how:x.method || "", amt:+x.amount || 0}))].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  all.forEach(r => lines.push([r.date, r.stream, r.what, r.num, r.how, r2(r.amt).toFixed(2)].map(q).join(",")));
+  lines.push("", ["By stream", "", "Invoiced", "Not paid yet", "Without invoice", "Total"].map(q).join(","));
+  D.rows.forEach(R => lines.push([R.name, "", R.invoiced.toFixed(2), R.unpaid.toFixed(2), R.other.toFixed(2), R.total.toFixed(2)].map(q).join(",")));
+  lines.push(["All streams", "", D.invoiced.toFixed(2), D.unpaid.toFixed(2), D.otherTotal.toFixed(2), D.total.toFixed(2)].map(q).join(","));
+  saveFile(`All_income_${y}.csv`, lines.join("\r\n"), "CSV");
+});
+
+/* ---------- boot ---------- */
+function afterClients() {
+  if (!S.draft || (!S.draft.code && S.clients.length)) { S.draft = freshDraft(); renderBuilderForm(); }
+  else if (!clientBy(S.draft.code) && !S.draft.editingNumber) { S.draft = freshDraft(); renderBuilderForm(); }
+  else { const sel = $("f-client"); const v = S.draft.code; sel.innerHTML = sortedClients().map(c => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join(""); sel.value = v; renderPreview(); }
+  renderStatus(); if (S.tab === "clients") renderClients(); if (S.tab === "team") renderTeam();
+}
+S.draft = freshDraft(); renderBuilderForm(); renderStatus(); renderLog();
+try { const t = localStorage.getItem("bbx-tab"); if (t && t !== "build" && VIEWS.includes(t)) setTab(t); } catch (e) {}
+
+(async () => {
+  const cl = window.claude; if (!cl || !cl.use) { renderStatus(); return; }
+  const [db, dl] = await Promise.all([cl.use("db"), cl.use("downloads")]);
+  S.dl = dl; S.db = db; S.live = !!db; renderPreview(); renderStatus();
+  if (!db) { renderLog(); return; }
+  let teachersReady = !TEAM;
+  db.collection("clients").onSnapshot(snap => { S.clients = snap.docs.map(d => ({...d.data(), code:d.id})); if (teachersReady) afterClients(); }, () => toast("Your clients couldn't load. Reload the page."));
+  if (TEAM) db.collection("teachers").onSnapshot(snap => {
+    const first = !teachersReady; S.teachers = snap.docs.map(d => ({...d.data(), id:d.id})); teachersReady = true;
+    if (first) afterClients(); else { if (S.cal && S.draft && !S.draft.editingNumber) { applyCalendar(S.draft, true); renderSessions(); renderCalStatus(); } if (S.tab === "team") renderTeam(); if (S.tab === "pay") renderPayroll(); if (S.tab === "log") renderLog(); renderPreview(); renderStatus(); }
+  }, () => toast("Your team couldn't load. Reload the page."));
+  db.collection("invoices").onSnapshot(snap => {
+    S.invoices = snap.docs.map(d => ({...d.data(), number:+d.id}));
+    if (S.draft && !S.draft.editingNumber && !S.draft.numberTouched) { S.draft.number = nextNumber(); $("f-number").value = S.draft.number; renderPreview(); }
+    if (S.tab === "log") renderLog(); if (S.tab === "income") renderIncome(); if (S.tab === "pay") renderPayroll(); if (S.cal && !savingAll) renderCalMonth();
+  }, () => toast("Your invoice log couldn't load. Reload the page."));
+  db.collection("income").onSnapshot(snap => {
+    S.income = snap.docs.map(d => ({...d.data(), id:d.id}));
+    if (S.tab === "income") renderIncome();
+  }, () => toast("Your income list couldn't load. Reload the page."));
+  db.doc("settings/business").onSnapshot(snap => { if (snap.exists) { S.biz = {...DEFAULT_BIZ, ...snap.data()}; renderPreview(); if (S.tab === "clients") renderBEditor(); } });
+})();
+})();
+</script>
+
+</body></html>

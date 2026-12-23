@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FBF6EF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mileage">
+<script>window.SA_APP="mileage";</script>
+<script src="standalone.js"></script>
+<title>Mileage Log</title>
+<style>
+:root{
+  --bg:#F2F2F7; --surface:#FFFFFF; --ink:#000000; --muted:#8A8A8E; --line:rgba(60,60,67,.18); --soft:#F2F2F7; --fill:rgba(118,118,128,.12);
+  --blue:#007AFF; --green:#34C759; --orange:#FF9500; --red:#FF3B30; --yellow:#FFCC00;
+  --map:#EEF0EA; --map-road:#FFFFFF;
+  --sign:var(--blue); --sign-deep:var(--blue); --lane:var(--orange); --asphalt:#1C1C1E;
+  --biz:var(--blue); --biz-tint:rgba(0,122,255,.12); --pers:#C93400; --pers-tint:rgba(255,149,0,.15); --danger:var(--red);
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --surface:#1C1C1E; --ink:#FFFFFF; --muted:#8D8D93; --line:rgba(84,84,88,.6); --soft:#2C2C2E; --fill:rgba(118,118,128,.24);
+    --blue:#0A84FF; --green:#30D158; --orange:#FF9F0A; --red:#FF453A; --yellow:#FFD60A;
+    --map:#2C2C2E; --map-road:#3A3A3C;
+    --biz-tint:rgba(10,132,255,.22); --pers:#FF9F0A; --pers-tint:rgba(255,159,10,.2); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --surface:#1C1C1E; --ink:#FFFFFF; --muted:#8D8D93; --line:rgba(84,84,88,.6); --soft:#2C2C2E; --fill:rgba(118,118,128,.24);
+  --blue:#0A84FF; --green:#30D158; --orange:#FF9F0A; --red:#FF453A; --yellow:#FFD60A;
+  --map:#2C2C2E; --map-road:#3A3A3C;
+  --biz-tint:rgba(10,132,255,.22); --pers:#FF9F0A; --pers-tint:rgba(255,159,10,.2); color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,"Segoe UI",Roboto,sans-serif;
+  font-size:17px;line-height:1.35;letter-spacing:-.01em;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
+main{max-width:560px;margin:0 auto;padding:10px 16px 48px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;margin:12px 4px 12px}
+h1{font-size:34px;font-weight:700;margin:0;letter-spacing:.01em;line-height:1.1}
+h2{font-size:22px;font-weight:700;margin:30px 4px 10px;letter-spacing:.01em}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:2px}
+
+/* Business switcher: an iOS segmented control */
+.bizbar{display:flex;gap:2px;overflow-x:auto;margin:0 0 16px;padding:2px;background:var(--fill);border-radius:9px;scrollbar-width:none}
+.bizbar::-webkit-scrollbar{display:none}
+.bizbar .chip{flex:1 0 auto;border:0;background:transparent;color:var(--ink);border-radius:7px;padding:6px 12px;font-size:13px;font-weight:500}
+.bizbar .chip[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+.bizbar .chip.add{flex:0 0 auto;color:var(--blue);background:transparent;border:0}
+select.year{font:inherit;font-size:17px;font-weight:400;color:var(--blue);background:transparent;border:0;padding:4px 0;margin-bottom:4px}
+
+/* Trip card */
+.dash{background:var(--surface);border-radius:14px;overflow:hidden;color:var(--ink);padding:16px 16px 4px}
+.sign{background:none;margin:0;padding:0}
+.sign-in{border:0;padding:0;display:block}
+.shield{display:none}
+.sign .status{font-weight:600;font-size:17px;line-height:1.25;margin:0;overflow-wrap:anywhere}
+.sign .sub{font-size:15px;color:var(--muted);font-weight:400;margin-top:2px}
+.gauge{padding:18px 0 4px;text-align:left}
+.odo{display:flex;align-items:baseline;gap:6px}
+.odo .num{font-size:64px;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.odo .unit{font-size:22px;font-weight:600;color:var(--muted)}
+.meta:empty{display:none}
+.meta{margin-top:6px;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.road{display:block;width:100%;height:150px;margin:14px 0 0;border-radius:12px;
+  background-color:var(--map);
+  background-image:linear-gradient(var(--map-road) 4px,transparent 4px),linear-gradient(90deg,var(--map-road) 4px,transparent 4px);
+  background-size:100% 74px,132px 100%;background-position:0 34px,58px 0}
+.road .center{stroke:var(--muted);stroke-width:2;stroke-dasharray:2 7;stroke-linecap:round;opacity:.6}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:14px 0 12px;
+  border:0;border-radius:12px;padding:15px;font-size:17px;font-weight:600;background:var(--blue);color:#fff}
+.cta svg{width:16px;height:16px}
+.cta:active{opacity:.8}
+.cta.stop{background:var(--red);color:#fff}
+.warn{margin:0 0 12px;background:color-mix(in srgb,var(--yellow) 18%,transparent);color:var(--ink);border-radius:10px;padding:9px 12px;font-size:14px}
+
+/* Year card */
+.year-card{background:var(--surface);border-radius:14px;padding:16px;margin-top:16px}
+.yc-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.yc-big{font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.yc-big small{font-size:17px;font-weight:600;color:var(--muted);margin-left:4px;letter-spacing:0}
+.yc-label{font-size:13px;color:var(--muted);margin-top:5px}
+.yc-pct{text-align:right}
+.yc-pct b{font-size:22px;font-weight:700;color:var(--green);font-variant-numeric:tabular-nums}
+.bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--fill);margin:16px 0 10px;gap:2px}
+.bar .b{background:var(--blue);border-radius:99px} .bar .p{background:var(--orange);border-radius:99px}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.odorow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px -16px -16px;padding:12px 16px;border-top:.5px solid var(--line);font-size:15px;color:var(--muted)}
+.odorow button,.odorow .btn{color:var(--blue)}
+
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.btn{display:flex;align-items:center;justify-content:center;gap:7px;background:var(--surface);color:var(--blue);
+  border:0;border-radius:12px;padding:13px 10px;font-weight:600;font-size:15px;white-space:nowrap}
+.btn svg{width:18px;height:18px;flex:none}
+.btn.primary{background:var(--blue);color:#fff}
+.btn:active{opacity:.75}
+
+/* Trips: an inset grouped list */
+.day{font-size:13px;font-weight:400;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;margin:22px 16px 7px}
+.day:first-child{margin-top:0}
+.trips{list-style:none;margin:0;padding:0;background:var(--surface);border-radius:12px;overflow:hidden}
+.trip{display:grid;grid-template-columns:12px 1fr auto;gap:12px;padding:12px 16px;position:relative}
+.trip+.trip::before{content:"";position:absolute;top:0;left:40px;right:0;border-top:.5px solid var(--line)}
+.rail{display:flex;flex-direction:column;align-items:center;padding-top:5px}
+.rail .a,.rail .z{width:9px;height:9px;border-radius:50%;flex:none}
+.rail .a{border:2px solid var(--green)} .rail .z{background:var(--blue)}
+.rail .ln{flex:0 0 20px;width:1.5px;min-height:12px;margin:3px 0;background:var(--line)}
+.places{min-width:0}
+.place{font-weight:400;line-height:1.3;overflow-wrap:anywhere}
+.place+.place{margin-top:8px}
+.place.unnamed{color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;background:var(--biz-tint);color:var(--blue)}
+.pill.pers{background:var(--pers-tint);color:var(--pers)}
+.pill.ghost{background:var(--fill);color:var(--muted)}
+.right{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between}
+.km{font-weight:600;font-size:20px;line-height:1;font-variant-numeric:tabular-nums}
+.km small{font-size:13px;font-weight:400;color:var(--muted);margin-left:3px}
+.del{background:none;border:0;color:var(--blue);font-size:15px;padding:4px 0;font-weight:400}
+.del.armed{color:var(--red);font-weight:600}
+.empty{background:var(--surface);border-radius:12px;padding:26px 20px;color:var(--muted);text-align:center;font-size:15px}
+.empty b{display:block;color:var(--ink);font-size:17px;font-weight:600;margin-bottom:4px}
+
+/* Sheets */
+.backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:10}
+.backdrop.open{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--bg);color:var(--ink);
+  border-radius:12px 12px 0 0;max-height:92%;overflow-y:auto;transform:translateY(105%);
+  visibility:hidden;transition:transform .32s cubic-bezier(.32,.72,0,1),visibility 0s linear .32s;padding:8px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet.open{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.32,.72,0,1)}
+.sheet::before{content:"";display:block;width:36px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 14px}
+.sheet-wrap{max-width:560px;margin:0 auto}
+.sheet h3{margin:4px 0 4px;font-size:28px;font-weight:700;letter-spacing:.01em}
+.sheet p.hint{margin:0 0 6px;color:var(--muted);font-size:15px}
+label.f{display:block;font-weight:400;font-size:13px;text-transform:uppercase;letter-spacing:.02em;color:var(--muted);margin:20px 16px 7px}
+input[type=text],input[type=number],input[type=date],select.sel{width:100%;font:inherit;padding:12px 16px;border-radius:10px;
+  border:0;background:var(--surface);color:var(--ink);appearance:none;-webkit-appearance:none}
+input[type=date]{min-height:46px}
+input[type=file]{font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:0;background:var(--surface);color:var(--ink);border-radius:99px;padding:8px 14px;font-size:15px;font-weight:400}
+.chip[aria-pressed="true"]{background:var(--blue);color:#fff;font-weight:600}
+.chip.add{background:transparent;color:var(--blue)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--blue)}
+.sheet-actions{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:24px}
+.sheet .btn{background:var(--surface)}
+.sheet .btn.primary{background:var(--blue);color:#fff}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:10px}
+textarea{width:100%;height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;border-radius:10px;border:0;background:var(--surface);color:var(--ink);padding:10px}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);
+  background:rgba(30,30,32,.88);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;padding:11px 18px;border-radius:14px;font-size:15px;font-weight:500;z-index:20;
+  max-width:calc(100% - 32px);display:none;box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
+.toast.show{display:block}
+.foot{font-size:13px;color:var(--muted);margin-top:26px;text-align:center}
+@media (prefers-reduced-motion: reduce){.sheet{transition:none}}
+</style>
+<style id="cream-look">
+/* Warm cream, magazine-style look (blend of minimal black & white and soft & friendly). */
+:root,:root:not([data-theme="light"]),:root[data-theme="dark"]{
+  --bg:#FBF6EF; --surface:#FFFDF9; --ink:#1F1A17; --muted:#8A7F76; --line:#E6DACC; --soft:#F5EDE3; --fill:#F2E8DC;
+  --blue:#D9775F; --green:#3F7A5A; --orange:#C9A27E; --red:#B4462F; --yellow:#E9C46A;
+  --map:#F3EADF; --map-road:#FFFDF9;
+  --biz-tint:#F8E4D6; --pers:#7A6A5C; --pers-tint:#EFE6DC; color-scheme:light}
+body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:0}
+h1,h2{font-family:"Didot","Bodoni 72","Playfair Display",Georgia,serif;font-weight:400;letter-spacing:-.01em}
+h1{font-size:40px;font-style:italic}
+h2{font-size:28px}
+select.year{color:var(--ink);text-transform:uppercase;letter-spacing:.14em;font-size:12px;border-bottom:1px solid var(--ink);border-radius:0}
+
+.bizbar{background:transparent;padding:0;gap:18px;border-radius:0;border-bottom:1px solid var(--line)}
+.bizbar .chip{flex:0 0 auto;background:transparent;border-radius:0;padding:8px 0;text-transform:uppercase;letter-spacing:.14em;font-size:11px;color:var(--muted);box-shadow:none}
+.bizbar .chip[aria-pressed="true"]{background:transparent;color:var(--ink);box-shadow:inset 0 -2px 0 var(--blue)}
+.bizbar .chip.add{color:var(--blue)}
+
+.dash,.year-card,.empty,.trips{border-radius:24px;box-shadow:0 10px 30px rgba(120,90,60,.07)}
+.dash{padding:20px 20px 6px}
+.sign .status{font-family:"Didot","Bodoni 72",Georgia,serif;font-weight:400;font-size:24px}
+.odo .num{font-family:"Didot","Bodoni 72","Playfair Display",Georgia,serif;font-weight:400;font-size:72px;letter-spacing:-.02em}
+.odo .unit{font-size:12px;text-transform:uppercase;letter-spacing:.16em;font-weight:500}
+.meta{text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+.road{border-radius:18px}
+.cta{border-radius:99px;background:var(--ink);color:#FBF6EF;text-transform:uppercase;letter-spacing:.16em;font-size:13px;font-weight:600}
+.cta.stop{background:var(--blue);color:#fff}
+.warn{border-radius:14px;background:#F8E4D6}
+
+.yc-big{font-family:"Didot","Bodoni 72",Georgia,serif;font-weight:400;font-size:42px}
+.yc-big small{font-family:"Helvetica Neue",Arial,sans-serif;font-size:11px;text-transform:uppercase;letter-spacing:.16em}
+.yc-label,.legend{text-transform:uppercase;letter-spacing:.1em;font-size:10.5px}
+.yc-pct b{font-family:"Didot","Bodoni 72",Georgia,serif;font-weight:400;font-size:28px;color:var(--blue)}
+.bar .b{background:var(--ink)} .bar .p{background:#D8C7B5}
+.odorow{text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+
+.btn{background:transparent;border:1px solid var(--ink);color:var(--ink);border-radius:99px;text-transform:uppercase;letter-spacing:.12em;font-size:11px}
+.btn.primary{background:var(--ink);color:#FBF6EF}
+
+.day{letter-spacing:.16em;font-size:11px}
+.trip+.trip::before{border-top:1px solid var(--line)}
+.rail .a{border-color:var(--green)} .rail .z{background:var(--blue)}
+.km{font-family:"Didot","Bodoni 72",Georgia,serif;font-weight:400;font-size:24px}
+.km small{font-family:"Helvetica Neue",Arial,sans-serif;text-transform:uppercase;letter-spacing:.12em;font-size:10px}
+.pill{border-radius:99px;background:#F8E4D6;color:#A8562F;text-transform:uppercase;letter-spacing:.08em;font-size:10px;padding:3px 9px}
+.pill.pers{background:var(--pers-tint);color:var(--pers)}
+.del{color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+.del.armed{color:var(--red)}
+
+.sheet{background:var(--bg);border-radius:24px 24px 0 0}
+.sheet h3{font-family:"Didot","Bodoni 72",Georgia,serif;font-weight:400;font-size:32px}
+label.f{text-transform:uppercase;letter-spacing:.14em;font-size:10px;margin-left:4px}
+input[type=text],input[type=number],input[type=date],select.sel{border-radius:14px;background:var(--surface)}
+.chip{background:var(--surface);border-radius:99px;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:#FBF6EF}
+.chip.add{color:var(--blue)}
+.check input{accent-color:var(--ink)}
+.sheet .btn{background:transparent}
+.sheet .btn.primary{background:var(--ink);color:#FBF6EF}
+.toast{background:rgba(31,26,23,.92);border-radius:99px}
+</style>
+
+</head>
+<body>
+<main>
+  <div class="top"><h1>Mileage</h1><select class="year" id="yearSel" aria-label="Year"></select></div>
+  <div class="bizbar" id="bizBar" aria-label="Business"></div>
+
+  <section class="dash" id="dash" aria-live="polite">
+    <div class="sign"><div class="sign-in">
+      <svg class="shield" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 2l12 4v10c0 8-5.5 13.5-12 16C10.5 29.5 5 24 5 16V6z" fill="#fff"/><path d="M12 22l5-11 5 11-5-3z" fill="#00663C"/></svg>
+      <div><p class="status" id="status">Ready when you are</p><div class="sub" id="sub">Tap start before you pull away</div></div>
+    </div></div>
+    <div class="gauge">
+      <div class="odo" id="odo" aria-label="Distance"></div>
+      <div class="meta" id="meta"></div>
+    </div>
+    <svg class="road" id="route" viewBox="0 0 300 128" preserveAspectRatio="none" role="img" aria-label="Route so far"></svg>
+    <button class="cta" id="mainBtn"></button>
+    <div class="warn" id="warn" hidden></div>
+  </section>
+
+  <div class="year-card" id="totals"></div>
+
+  <div class="actions">
+    <button class="btn" id="manualBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M12 5V3"/></svg>Log by odometer</button>
+    <button class="btn primary" id="exportBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export for CRA</button>
+    <button class="btn" id="importBtn" style="grid-column:1/-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="11" rx="2"/><path d="M8 7V5h8v2M12 10v5M9.5 12.5 12 15l2.5-2.5"/></svg>Import trips</button>
+  </div>
+
+  <h2>Trips</h2>
+  <div id="tripsBox"><div class="empty">Loading your trips…</div></div>
+
+  <p class="foot" id="foot"></p>
+</main>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet-wrap" id="sheetBody"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+const DEFAULT_PURPOSES=["Client visit","Work session","Meeting","Supplies","Banking/Admin","Training","Event/Gig","Between jobs","Personal"];
+const MATCH_M=150, MIN_STEP_M=10, MAX_ACC_M=50, LIVE_KEY="mileage-live-trip";
+
+let store=null;
+/* Nathan's regular places. Each one learns its exact spot on the map the first time it's picked at the end of a trip. */
+const PRESET_PLACES=[
+  {name:"Home",address:""},
+  {name:"KidzKove",address:"4870 Tomken Rd, Unit 7, Mississauga"},
+  {name:"Fun to Learn Argentia",address:"1840 Argentia Rd, Mississauga"},
+  {name:"Fun to Learn Erindale",address:"2438 Glengarry Rd, Mississauga"},
+  {name:"Young Minds Burlington",address:"2250 Fairview St, Burlington"},
+  {name:"Young Minds Lakeshore",address:"1744 Lakeshore Rd W, Mississauga"},
+  {name:"Alpha Care Peter Robertson",address:"900 Peter Robertson Blvd, Unit 10, Brampton"},
+  {name:"Alpha Care Cathedral",address:"3 Cathedral Rd, Brampton"},
+  {name:"Schoolhouse Argentia",address:"2000 Argentia Rd, Plaza 5, Mississauga"},
+  {name:"Schoolhouse Century",address:"6750 Century Ave, Mississauga"},
+  {name:"Tender Treasures",address:"171 Marycroft Ave, Woodbridge"},
+  {name:"Academy of Music",address:"360 Guelph St, Georgetown"}
+];
+function addPresetPlaces(){
+  for(const p of PRESET_PLACES){
+    const have=state.places.find(x=>x.name.toLowerCase()===p.name.toLowerCase());
+    if(have){if(!have.address)have.address=p.address}else state.places.push({name:p.name,address:p.address});
+  }
+}
+let state={trips:[],places:[],purposes:DEFAULT_PURPOSES.slice(),loaded:false,businesses:[],biz:null,year:String(new Date().getFullYear()),yearOdo:{}};
+let trk=null, timer=null, wakeLock=null;
+
+const $=id=>document.getElementById(id);
+function h(tag,attrs,...kids){
+  const el=document.createElement(tag);
+  if(attrs) for(const k in attrs){
+    const v=attrs[k];
+    if(k==="class") el.className=v;
+    else if(k.startsWith("on")) el.addEventListener(k.slice(2),v);
+    else if(v===true) el.setAttribute(k,"");
+    else if(v!==false&&v!=null) el.setAttribute(k,v);
+  }
+  for(const c of kids.flat()) if(c!=null&&c!==false) el.append(c.nodeType?c:document.createTextNode(String(c)));
+  return el;
+}
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),3200)}
+function uid(){return "t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function fmtKm(n){return (Math.round(n*10)/10).toFixed(1)}
+function fmtDate(iso){const [y,m,d]=iso.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric"})}
+function hav(a,b){const R=6371000,r=x=>x*Math.PI/180;const dLa=r(b[0]-a[0]),dLo=r(b[1]-a[1]);
+  const s=Math.sin(dLa/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
+function nearestPlace(pt){if(!pt)return null;let best=null,bd=Infinity;
+  for(const p of state.places){if(typeof p.lat!=="number")continue;const d=hav(pt,[p.lat,p.lng]);if(d<bd){bd=d;best=p}}return bd<=MATCH_M?best:null}
+function isPersonal(t){return t.purpose==="Personal"}
+
+/* ---------- storage ---------- */
+function localStore(){
+  const K="mileage-v1";
+  const read=()=>{try{return JSON.parse(localStorage.getItem(K))||{trips:[],settings:null}}catch(e){return {trips:[],settings:null}}};
+  const write=v=>{try{localStorage.setItem(K,JSON.stringify(v))}catch(e){}};
+  return {kind:"device",
+    async load(){return read()},
+    async saveTrip(t){const v=read();v.trips=v.trips.filter(x=>x.id!==t.id);v.trips.push(t);write(v)},
+    async deleteTrip(id){const v=read();v.trips=v.trips.filter(x=>x.id!==id);write(v)},
+    async saveSettings(s){const v=read();v.settings=s;write(v)}};
+}
+async function initStore(){
+  if(!(window.claude&&typeof window.claude.use==="function")) return localStore();
+  try{
+    const [db,user]=await Promise.all([window.claude.use("db"),window.claude.use("user")]);
+    if(!db||!user) return localStore();
+    const me=await user.id(); if(!me) return localStore();
+    const col=db.collection("data/users/"+me);
+    return {kind:"account",
+      async load(){const snap=await col.get();const out={trips:[],settings:null};
+        snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(d.id==="settings")out.settings=v;else if(v.kind==="trip")out.trips.push(Object.assign({},v,{id:d.id}))});return out},
+      async saveTrip(t){const c=Object.assign({},t);delete c.id;await col.doc(t.id).set(c)},
+      async deleteTrip(id){await col.doc(id).delete()},
+      async saveSettings(s){await col.doc("settings").set(s)}};
+  }catch(e){return localStore()}
+}
+function saveSettings(){return store.saveSettings({places:state.places,purposes:state.purposes,businesses:state.businesses,yearOdo:state.yearOdo}).catch(()=>toast("Couldn't save your places. Check your connection."))}
+
+/* ---------- live trip persistence (survives a reload) ---------- */
+function persistLive(){try{trk?localStorage.setItem(LIVE_KEY,JSON.stringify({startName:trk.startName,startedAt:trk.startedAt,points:trk.points,km:trk.km})):localStorage.removeItem(LIVE_KEY)}catch(e){}}
+function restoreLive(){try{const v=JSON.parse(localStorage.getItem(LIVE_KEY));return v&&v.startedAt?v:null}catch(e){return null}}
+
+/* ---------- tracking ---------- */
+async function wake(on){
+  try{
+    if(on&&"wakeLock" in navigator){wakeLock=await navigator.wakeLock.request("screen")}
+    else if(!on&&wakeLock){await wakeLock.release();wakeLock=null}
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{if(trk&&document.visibilityState==="visible")wake(true)});
+
+function beginTracking(startName,resume){
+  if(!("geolocation" in navigator)){toast("This device can't share its location. Use Log by odometer instead.");return}
+  trk=resume?Object.assign({},resume,{here:resume.points[resume.points.length-1]||null}):{startName:startName||"",startedAt:Date.now(),points:[],km:0,here:null};
+  trk.weak=false;
+  trk.watchId=navigator.geolocation.watchPosition(onPos,onGeoErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  wake(true);
+  timer=setInterval(renderLive,1000);
+  persistLive();renderLive();
+}
+function onPos(p){
+  if(!trk)return;
+  const c=p.coords,pt=[c.latitude,c.longitude];
+  if(c.accuracy>MAX_ACC_M){trk.weak=true;renderLive();return}
+  trk.weak=false;trk.here=pt;
+  const last=trk.points[trk.points.length-1];
+  if(!last){trk.points.push(pt);
+    if(!trk.startName){const m=nearestPlace(pt);if(m)trk.startName=m.name}}
+  else{const d=hav(last,pt);if(d>=MIN_STEP_M){trk.km+=d/1000;trk.points.push(pt)}}
+  persistLive();renderLive();
+}
+function onGeoErr(e){
+  if(!trk)return;
+  if(e.code===1){
+    stopWatch();trk=null;persistLive();renderLive();
+    showWarn("Location is blocked for this page. Allow location for this site in your browser, or use Log by odometer.");
+  }else{trk.weak=true;renderLive()}
+}
+function stopWatch(){if(trk&&trk.watchId!=null)navigator.geolocation.clearWatch(trk.watchId);clearInterval(timer);timer=null;wake(false)}
+function showWarn(msg){const w=$("warn");w.textContent=msg;w.hidden=!msg}
+
+/* ---------- rendering ---------- */
+const NS="http://www.w3.org/2000/svg";
+function svgEl(tag,attrs){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e}
+const ICON_PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>';
+const ICON_STOP='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/></svg>';
+
+function renderOdo(km){
+  const v=Math.min(Math.round(km*10)/10,99999.9);
+  const odo=$("odo");odo.textContent="";
+  odo.append(h("span",{class:"num"},v.toLocaleString("en-CA",{minimumFractionDigits:1,maximumFractionDigits:1})),h("span",{class:"unit"},"km"));
+  odo.setAttribute("aria-label",fmtKm(v)+" kilometres");
+}
+function renderRoute(points){
+  const svg=$("route");svg.textContent="";
+  const W=300,H=128;
+  svg.append(svgEl("line",{class:"center",x1:"-20",y1:H/2,x2:W+20,y2:H/2,"vector-effect":"non-scaling-stroke"}));
+  if(!points||points.length<2)return;
+  svg.textContent="";
+  const lat0=points[0][0]*Math.PI/180,k=Math.cos(lat0);
+  const xs=points.map(p=>p[1]*k),ys=points.map(p=>p[0]);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const span=Math.max(maxX-minX,maxY-minY,1e-5),pad=16;
+  const s=Math.min((W-2*pad)/Math.max(maxX-minX,span*0.3),(H-2*pad)/Math.max(maxY-minY,span*0.3));
+  const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+  const P=points.map((p,i)=>[W/2+(xs[i]-cx)*s,H/2-(ys[i]-cy)*s]);
+  const pts=P.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ");
+  const base={points:pts,fill:"none","stroke-linecap":"round","stroke-linejoin":"round","vector-effect":"non-scaling-stroke"};
+  const blue=getComputedStyle(document.documentElement).getPropertyValue("--blue").trim()||"#007AFF";
+  const green=getComputedStyle(document.documentElement).getPropertyValue("--green").trim()||"#34C759";
+  svg.append(svgEl("polyline",Object.assign({stroke:"#ffffff","stroke-width":"9",opacity:".9"},base)));
+  svg.append(svgEl("polyline",Object.assign({stroke:blue,"stroke-width":"5.5"},base)));
+  const a=P[0],z=P[P.length-1];
+  svg.append(svgEl("circle",{cx:a[0],cy:a[1],r:"5.5",fill:"#fff",stroke:green,"stroke-width":"3"}));
+  svg.append(svgEl("circle",{cx:z[0],cy:z[1],r:"9",fill:blue,opacity:".2"}));
+  svg.append(svgEl("circle",{cx:z[0],cy:z[1],r:"6",fill:blue,stroke:"#fff","stroke-width":"2.5"}));
+}
+function renderLive(){
+  const btn=$("mainBtn"),dash=$("dash");
+  if(trk){
+    const secs=Math.floor((Date.now()-trk.startedAt)/1000);
+    const hh=Math.floor(secs/3600),mm=Math.floor(secs/60)%60,ss=String(secs%60).padStart(2,"0");
+    const t=(hh?hh+":"+String(mm).padStart(2,"0"):mm)+":"+ss;
+    $("status").textContent=trk.startName?"From "+trk.startName:"On the road";
+    $("sub").textContent=trk.points.length?"Tracking your route":"Finding GPS signal…";
+    renderOdo(trk.km);
+    $("meta").textContent=t+" elapsed";
+    btn.innerHTML=ICON_STOP+"<span>End trip</span>";btn.classList.add("stop");
+    dash.classList.add("driving");
+    renderRoute(trk.points);
+    showWarn(trk.weak?"GPS signal is weak. Distance pauses until it improves.":"");
+  }else{
+    $("status").textContent="Ready when you are";
+    $("sub").textContent="Tap start before you pull away"+(state.biz?" · "+state.biz:"");
+    renderOdo(0);
+    $("meta").textContent="";
+    btn.innerHTML=ICON_PLAY+"<span>Start trip</span>";btn.classList.remove("stop");
+    dash.classList.remove("driving");
+    renderRoute(null);
+  }
+}
+function renderTotals(){
+  const yr=state.year;renderYearSel();renderBizBar();
+  const ts=inView();
+  const od=state.yearOdo[yr]||{},odTot=(od.start!=null&&od.end!=null&&od.end>od.start)?od.end-od.start:0;
+  const tot=ts.reduce((a,t)=>a+t.km,0),biz=ts.filter(t=>!isPersonal(t)).reduce((a,t)=>a+t.km,0),pers=tot-biz;
+  const pct=odTot?Math.min(100,Math.round(biz/odTot*100)):(tot?Math.round(biz/tot*100):0);
+  const box=$("totals");box.textContent="";
+  const bar=h("div",{class:"bar",role:"img","aria-label":pct+"% business use"});
+  if(tot){bar.append(h("span",{class:"b",style:"width:"+(biz/tot*100)+"%"}),h("span",{class:"p",style:"width:"+(pers/tot*100)+"%"}))}
+  box.append(
+    h("div",{class:"yc-row"},
+      h("div",null,h("div",{class:"yc-big"},fmtKm(biz),h("small",null,"km")),h("div",{class:"yc-label"},(state.biz||"Business")+" driving in "+yr)),
+      h("div",{class:"yc-pct"},h("b",null,pct+"%"),h("div",{class:"yc-label"},"business use"))),
+    bar,
+    h("div",{class:"legend"},
+      h("span",null,h("i",{style:"background:var(--biz)"}),"Business "+fmtKm(biz)+" km"),
+      h("span",null,h("i",{style:"background:var(--lane)"}),"Personal "+fmtKm(pers)+" km")));
+  box.append(odoRow(yr,odTot));
+}
+function dayLabel(iso){
+  const t=today();if(iso===t)return "Today";
+  const d=new Date();d.setDate(d.getDate()-1);
+  const y=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  if(iso===y)return "Yesterday";
+  return fmtDate(iso);
+}
+function renderTrips(){
+  const box=$("tripsBox");box.textContent="";
+  if(!state.loaded){box.append(h("div",{class:"empty"},"Loading your trips…"));return}
+  const view=inView();
+  if(!view.length){box.append(h("div",{class:"empty"},h("b",null,"No trips for "+(state.biz||"this business")+" in "+state.year),"Tap Start trip before your next drive, or log one from your odometer."));return}
+  const sorted=view.slice().sort((a,b)=>(b.date+b.created).localeCompare(a.date+a.created));
+  let cur=null,list=null;
+  for(const t of sorted){
+    if(t.date!==cur){cur=t.date;box.append(h("div",{class:"day"},dayLabel(t.date)));list=h("ul",{class:"trips"});box.append(list)}
+    let armed=false;
+    const del=h("button",{class:"del",type:"button","aria-label":"Delete trip",onclick:async()=>{
+      if(!armed){armed=true;del.classList.add("armed");del.textContent="Tap to confirm";setTimeout(()=>{armed=false;del.classList.remove("armed");del.textContent="Delete"},3000);return}
+      try{await store.deleteTrip(t.id);state.trips=state.trips.filter(x=>x.id!==t.id);renderAll();toast("Trip deleted")}
+      catch(e){toast("Couldn't delete that trip. Try again.")}
+    }},"Delete");
+    const place=n=>h("div",{class:"place"+(n?"":" unnamed")},n||"Unnamed place");
+    list.append(h("li",{class:"trip"},
+      h("div",{class:"rail","aria-hidden":"true"},h("span",{class:"a"}),h("span",{class:"ln"}),h("span",{class:"z"})),
+      h("div",{class:"places"},place(t.from),place(t.to),
+        h("div",{class:"pills"},
+          h("span",{class:"pill"+(isPersonal(t)?" pers":"")},t.purpose),
+          t.method==="odometer"?h("span",{class:"pill ghost"},"Odometer"):null)),
+      h("div",{class:"right"},h("div",{class:"km"},fmtKm(t.km),h("small",null,"km")),h("div",{style:"display:flex;gap:14px"},h("button",{class:"del",type:"button",onclick:()=>askEdit(t)},"Edit"),del))));
+  }
+}
+function renderAll(){renderLive();renderTotals();renderTrips()}
+
+/* ---------- sheet ---------- */
+function openSheet(build){const b=$("sheetBody");b.textContent="";build(b);$("backdrop").classList.add("open");$("sheet").classList.add("open");
+  const f=b.querySelector("input,button");if(f)setTimeout(()=>f.focus(),60)}
+function closeSheet(){$("backdrop").classList.remove("open");$("sheet").classList.remove("open")}
+$("backdrop").addEventListener("click",()=>{if(!sheetLocked)closeSheet()});
+let sheetLocked=false;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheetLocked)closeSheet()});
+
+function placeField(labelText,initial,id){
+  const input=h("input",{type:"text",id,value:initial||"",placeholder:"e.g. Home, Erindale daycare",autocomplete:"off"});
+  const chips=h("div",{class:"chips",style:"margin-top:8px"});
+  const names=[...new Set(state.places.map(p=>p.name))];
+  for(const n of names){const pl=state.places.find(p=>p.name===n);chips.append(h("button",{class:"chip",type:"button",title:pl&&pl.address||"",onclick:()=>{input.value=n}},n))}
+  return {wrap:h("div",null,h("label",{class:"f",for:id},labelText),input,names.length?chips:null),input};
+}
+function purposeField(selected){
+  let value=selected||"";
+  const chips=h("div",{class:"chips"});
+  function draw(){
+    chips.textContent="";
+    for(const p of state.purposes){
+      chips.append(h("button",{class:"chip",type:"button","aria-pressed":String(p===value),onclick:()=>{value=p;draw()}},p));
+    }
+    chips.append(h("button",{class:"chip add",type:"button",onclick:()=>{
+      const inp=h("input",{type:"text",placeholder:"New purpose",style:"width:auto;flex:1;min-width:140px;padding:8px 12px"});
+      const ok=h("button",{class:"chip",type:"button",onclick:()=>{
+        const v=inp.value.trim();if(!v)return;
+        if(!state.purposes.includes(v)){state.purposes.splice(state.purposes.length-1,0,v);saveSettings()}
+        value=v;draw()}},"Add");
+      chips.lastChild.replaceWith(inp,ok);inp.focus();
+    }},"+ Add your own"));
+  }
+  draw();
+  return {wrap:h("div",null,h("label",{class:"f"},"Purpose"),chips),get:()=>value};
+}
+
+function rememberPlace(name,pt){
+  if(!name||!pt)return;
+  const near=nearestPlace(pt);
+  if(near&&near.name.toLowerCase()===name.toLowerCase())return;
+  const pre=state.places.find(p=>typeof p.lat!=="number"&&p.name.toLowerCase()===name.toLowerCase());
+  if(pre){pre.lat=+pt[0].toFixed(6);pre.lng=+pt[1].toFixed(6);saveSettings();return}
+  state.places.push({name,lat:+pt[0].toFixed(6),lng:+pt[1].toFixed(6)});
+  saveSettings();
+}
+
+/* Start: ask where they're leaving from */
+function askStart(){
+  const last=state.trips.slice().sort((a,b)=>(b.date+b.created).localeCompare(a.date+a.created))[0];
+  const guess=last&&last.method==="gps"&&last.date===today()?last.to:"";
+  openSheet(b=>{
+    const pf=placeField("Leaving from",guess,"fromName");
+    b.append(h("h3",{id:"sheetTitle"},"Where are you leaving from?"),
+      h("p",{class:"hint"},"Name it once and the app recognizes it next time. You can leave it blank and name it at the end."),
+      pf.wrap,
+      h("div",{class:"sheet-actions"},
+        h("button",{class:"btn",type:"button",onclick:closeSheet},"Cancel"),
+        h("button",{class:"btn primary",type:"button",onclick:()=>{closeSheet();showWarn("");beginTracking(pf.input.value.trim())}},"Start tracking")));
+  });
+}
+
+/* End: name destination + purpose */
+function askEnd(){
+  const snap=trk;stopWatch();
+  const startPt=snap.points[0]||null,endPt=snap.here||snap.points[snap.points.length-1]||null;
+  const endMatch=nearestPlace(endPt);
+  sheetLocked=true;
+  openSheet(b=>{
+    const from=placeField("Left from",snap.startName,"fromName2");
+    const to=placeField("Arrived at",endMatch?endMatch.name:"","toName");
+    const pur=purposeField("");
+    const save=h("input",{type:"checkbox",id:"savePlaces",checked:true});
+    const err=h("div",{class:"err"});
+    b.append(h("h3",{id:"sheetTitle"},fmtKm(snap.km)+" km driven"),
+      h("p",{class:"hint"},endMatch?"Looks like you're at "+endMatch.name+". Pick a purpose and save.":"Name this place and pick a purpose."),
+      snap.startName?"":from.wrap, to.wrap, pur.wrap,
+      h("label",{class:"check",for:"savePlaces"},save,"Remember these places"),
+      err,
+      h("div",{class:"sheet-actions"},
+        h("button",{class:"btn",type:"button",onclick:()=>{sheetLocked=false;closeSheet();trk=null;persistLive();renderLive();toast("Trip discarded")}},"Discard"),
+        h("button",{class:"btn primary",type:"button",onclick:async()=>{
+          const fromName=(snap.startName||from.input.value).trim(),toName=to.input.value.trim(),purpose=pur.get();
+          if(!purpose){err.textContent="Pick a purpose so the trip can be claimed correctly.";return}
+          const pts=snap.points.length>400?snap.points.filter((_,i)=>i%Math.ceil(snap.points.length/400)===0):snap.points;
+          const t={id:uid(),kind:"trip",method:"gps",date:today(),created:new Date().toISOString(),
+            from:fromName,to:toName,purpose,km:Math.round(snap.km*10)/10,points:pts,business:state.biz};
+          try{await store.saveTrip(t)}catch(e){err.textContent="Couldn't save the trip. Check your connection and tap Save again.";return}
+          if(save.checked){rememberPlace(fromName,startPt);rememberPlace(toName,endPt)}
+          state.trips.push(t);trk=null;persistLive();sheetLocked=false;closeSheet();renderAll();toast("Trip saved")
+        }},"Save trip")));
+  });
+}
+
+/* Manual odometer entry */
+function askManual(){
+  openSheet(b=>{
+    const date=h("input",{type:"date",id:"mDate",value:today()});
+    const from=placeField("From","","mFrom"),to=placeField("To","","mTo");
+    const o1=h("input",{type:"number",inputmode:"decimal",id:"o1",placeholder:"e.g. 84210"});
+    const o2=h("input",{type:"number",inputmode:"decimal",id:"o2",placeholder:"e.g. 84236"});
+    const pur=purposeField("");const err=h("div",{class:"err"});
+    b.append(h("h3",{id:"sheetTitle"},"Log by odometer"),
+      h("p",{class:"hint"},"For trips you didn't track. Distance is end minus start."),
+      h("label",{class:"f",for:"mDate"},"Date"),date,from.wrap,to.wrap,
+      h("div",{class:"row2"},h("div",null,h("label",{class:"f",for:"o1"},"Odometer start"),o1),h("div",null,h("label",{class:"f",for:"o2"},"Odometer end"),o2)),
+      pur.wrap,err,
+      h("div",{class:"sheet-actions"},
+        h("button",{class:"btn",type:"button",onclick:closeSheet},"Cancel"),
+        h("button",{class:"btn primary",type:"button",onclick:async()=>{
+          const a=parseFloat(o1.value),z=parseFloat(o2.value),purpose=pur.get();
+          if(!date.value){err.textContent="Add the date of the trip.";return}
+          if(!(z>a)){err.textContent="Odometer end must be larger than odometer start.";return}
+          if(!purpose){err.textContent="Pick a purpose so the trip can be claimed correctly.";return}
+          const t={id:uid(),kind:"trip",method:"odometer",date:date.value,created:new Date().toISOString(),
+            from:from.input.value.trim(),to:to.input.value.trim(),purpose,km:Math.round((z-a)*10)/10,odoStart:a,odoEnd:z,business:state.biz};
+          try{await store.saveTrip(t)}catch(e){err.textContent="Couldn't save the trip. Check your connection and try again.";return}
+          state.trips.push(t);closeSheet();renderAll();toast("Trip saved")
+        }},"Save trip")));
+  });
+}
+
+/* Export */
+function csvCell(v){v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+async function exportCsv(){
+  const list=inView();
+  if(!list.length){toast("No trips for "+state.biz+" in "+state.year+" yet.");return}
+  const od=state.yearOdo[state.year]||{};
+  const rows=[["Mileage log — "+state.biz+" — "+state.year],["Odometer at start of year",od.start??"","Odometer at end of year",od.end??"","Total km driven",(od.start!=null&&od.end>od.start)?fmtKm(od.end-od.start):""],[],["Date","From","To","Purpose","Business km","Personal km","Method","Odometer start","Odometer end"]];
+  list.slice().sort((a,b)=>(a.date+a.created).localeCompare(b.date+b.created)).forEach(t=>{
+    rows.push([t.date,t.from,t.to,t.purpose,isPersonal(t)?"":fmtKm(t.km),isPersonal(t)?fmtKm(t.km):"",t.method==="odometer"?"Odometer":"GPS",t.odoStart??"",t.odoEnd??""]);
+  });
+  const biz=list.filter(t=>!isPersonal(t)).reduce((a,t)=>a+t.km,0),tot=list.reduce((a,t)=>a+t.km,0);
+  rows.push([],["Totals","","","",fmtKm(biz),fmtKm(tot-biz)]);
+  const csv=rows.map(r=>r.map(csvCell).join(",")).join("\n");
+  const name="mileage-"+String(state.biz).replace(/[^A-Za-z0-9]+/g,"-").toLowerCase()+"-"+state.year+".csv";
+  let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null}catch(e){}
+  if(dl){try{await dl.save({filename:name,data:new Blob([csv],{type:"text/csv"})});return}catch(e){if(e&&e.code==="cancelled")return}}
+  openSheet(b=>{const ta=h("textarea",{readonly:true});ta.value=csv;
+    b.append(h("h3",{id:"sheetTitle"},"Your mileage log"),h("p",{class:"hint"},"Copy this into a spreadsheet. It's laid out the way CRA asks for."),ta,
+      h("div",{class:"sheet-actions"},h("button",{class:"btn",type:"button",onclick:closeSheet},"Close"),
+        h("button",{class:"btn primary",type:"button",onclick:async()=>{try{await navigator.clipboard.writeText(csv);toast("Copied")}catch(e){ta.select();toast("Select all and copy")}}},"Copy")))});
+}
+
+
+/* Import trips from the Mileage Box (ESP32) */
+function parseBoxCsv(text){
+  const out=[];
+  for(const line of text.split(/\r?\n/)){
+    const c=line.trim().split(",");
+    if(c.length<9||!/^\d+$/.test(c[0])||!/^\d{4}-\d\d-\d\d$/.test(c[1]))continue;
+    const n=c.slice(4,9).map(Number);if(n.some(x=>!isFinite(x))||!(n[0]>0))continue;
+    out.push({boxId:c[0],date:c[1],start:c[2],end:c[3],km:Math.round(n[0]*10)/10,s:[n[1],n[2]],e:[n[3],n[4]],biz:(c.slice(9).join(",")||"").trim()});
+  }
+  return out;
+}
+function fmtTime(hm){if(!/^\d\d:\d\d$/.test(hm||""))return "";const [H,M]=hm.split(":").map(Number);return (H%12||12)+":"+String(M).padStart(2,"0")+(H<12?" am":" pm")}
+function askImport(){
+  if(!state.biz){askBusiness(false);return}
+  openSheet(b=>{
+    const file=h("input",{type:"file",id:"boxFile",accept:".csv,text/csv,text/plain"});
+    const list=h("div");const err=h("div",{class:"err"});
+    const save=h("button",{class:"btn primary",type:"button",disabled:true},"Add trips");
+    let rows=[];
+    b.append(h("h3",{id:"sheetTitle"},"Import trips"),
+      h("p",{class:"hint"},"Pick the trips file from your Mileage Box or the phone app. Give each trip a purpose. Trips you skip can be imported next time."),
+      h("label",{class:"f",for:"boxFile"},"Trips file"),file,list,err,
+      h("div",{class:"sheet-actions"},h("button",{class:"btn",type:"button",onclick:closeSheet},"Cancel"),save));
+    file.addEventListener("change",async()=>{
+      err.textContent="";list.textContent="";rows=[];save.disabled=true;
+      const f=file.files&&file.files[0];if(!f)return;
+      let trips;try{trips=parseBoxCsv(await f.text())}catch(e){err.textContent="Couldn't read that file.";return}
+      if(!trips.length){err.textContent="No trips in that file. Make sure it's the one from the box.";return}
+      const have=new Set(state.trips.map(t=>t.boxId).filter(Boolean));
+      const fresh=trips.filter(t=>!have.has(t.boxId));
+      if(!fresh.length){list.append(h("p",{class:"hint"},"All "+trips.length+" trips in this file are already in your log."));return}
+      const bizOf=t=>state.businesses.find(x=>x.toLowerCase()===t.biz.toLowerCase())||state.biz;
+      list.append(h("p",{class:"hint"},fresh.length+" new trip"+(fresh.length===1?"":"s")+(trips.length>fresh.length?" ("+(trips.length-fresh.length)+" already imported)":"")+". Each goes to the business picked on the box, or to "+state.biz+" if the name doesn't match one of yours."));
+      fresh.sort((a,z)=>(a.date+a.start).localeCompare(z.date+z.start));
+      fresh.forEach((t,i)=>{
+        const sp=nearestPlace(t.s),ep=nearestPlace(t.e);
+        const from=placeField("From",sp?sp.name:"","bf"+i),to=placeField("To",ep?ep.name:"","bt"+i);
+        const sel=h("select",{class:"sel",id:"bp"+i},h("option",{value:""},"Skip for now"),...state.purposes.map(p=>h("option",{value:p},p)));
+        sel.addEventListener("change",()=>{save.disabled=!rows.some(r=>r.sel.value)});
+        const biz=bizOf(t);
+        rows.push({t,from,to,sel,biz});
+        list.append(h("div",{class:"odorow",style:"display:block;margin:10px 0"},
+          h("b",null,fmtDate(t.date)+" · "+fmtTime(t.start)+(t.end?"–"+fmtTime(t.end):"")+" · "+fmtKm(t.km)+" km"),
+          h("div",{class:"hint",style:"margin:2px 0 0"},biz),
+          from.wrap,to.wrap,h("label",{class:"f",for:"bp"+i},"Purpose"),sel));
+      });
+    });
+    save.addEventListener("click",async()=>{
+      const pick=rows.filter(r=>r.sel.value);if(!pick.length)return;
+      save.disabled=true;let n=0;
+      for(const r of pick){
+        const t={id:uid(),kind:"trip",method:"gps",source:"box",boxId:r.t.boxId,date:r.t.date,startTime:r.t.start,endTime:r.t.end,
+          created:new Date().toISOString(),from:r.from.input.value.trim(),to:r.to.input.value.trim(),purpose:r.sel.value,km:r.t.km,points:[r.t.s,r.t.e],business:r.biz};
+        try{await store.saveTrip(t)}catch(e){err.textContent="Saved "+n+", then lost the connection. Import the file again to finish.";save.disabled=false;renderAll();return}
+        state.trips.push(t);n++;
+      }
+      const other=pick.filter(r=>r.biz!==state.biz).length;
+      closeSheet();renderAll();toast("Added "+n+" trip"+(n===1?"":"s")+(other?" ("+other+" under other businesses)":""));
+    });
+  });
+}
+
+/* ---------- businesses, years, odometer, editing ---------- */
+function inView(){const first=state.businesses[0];return state.trips.filter(t=>(t.business||first)===state.biz&&t.date&&t.date.startsWith(state.year))}
+function pickBiz(b){state.biz=b;try{localStorage.setItem("mileage-biz",b)}catch(e){}renderAll()}
+function renderBizBar(){
+  const bar=$("bizBar");bar.textContent="";
+  for(const b of state.businesses)bar.append(h("button",{class:"chip",type:"button","aria-pressed":String(b===state.biz),onclick:()=>{if(b===state.biz)askRenameBiz(b);else pickBiz(b)}},b));
+  if(state.loaded)bar.append(h("button",{class:"chip add",type:"button",onclick:()=>askBusiness(false)},"+ Add business"));
+}
+function renderYearSel(){
+  const sel=$("yearSel"),ys=new Set([String(new Date().getFullYear()),state.year]);
+  state.trips.forEach(t=>{if(t.date)ys.add(t.date.slice(0,4))});
+  sel.textContent="";for(const y of [...ys].sort().reverse()){const o=h("option",{value:y},y);if(y===state.year)o.selected=true;sel.append(o)}
+}
+function askBusiness(startAfter){
+  const first=!state.businesses.length;
+  if(first)sheetLocked=true;
+  openSheet(b=>{
+    const inp=h("input",{type:"text",id:"bizName",value:first?"Music work":"",placeholder:"e.g. Music work, Card reselling",autocomplete:"off"});
+    const err=h("div",{class:"err"});
+    b.append(h("h3",{id:"sheetTitle"},first?"What's this log for?":"Add a business"),
+      h("p",{class:"hint"},first?"Name the work you drive for. You can add more later, like a side business, and each keeps its own mileage.":"Each business keeps its own trips and yearly totals. Tap a business at the top to switch."),
+      h("label",{class:"f",for:"bizName"},"Business or contract"),inp,err,
+      h("div",{class:"sheet-actions"},
+        first?h("span"):h("button",{class:"btn",type:"button",onclick:closeSheet},"Cancel"),
+        h("button",{class:"btn primary",type:"button",onclick:()=>{
+          const v=inp.value.trim();if(!v){err.textContent="Give it a name.";return}
+          if(state.businesses.some(x=>x.toLowerCase()===v.toLowerCase())){err.textContent="You already have that one.";return}
+          state.businesses.push(v);saveSettings();sheetLocked=false;closeSheet();pickBiz(v);if(startAfter)askStart()}},first?"Start logging":"Add")));
+  });
+}
+function askRenameBiz(old){
+  openSheet(b=>{
+    const inp=h("input",{type:"text",id:"bizRename",value:old}),err=h("div",{class:"err"});
+    const wasFirst=state.businesses[0]===old,mine=t=>(t.business||(wasFirst?old:null))===old;
+    const n=state.trips.filter(mine).length;
+    b.append(h("h3",{id:"sheetTitle"},"Rename "+old),h("p",{class:"hint"},n+" trip"+(n===1?"":"s")+" belong to this business. Renaming keeps them."),
+      h("label",{class:"f",for:"bizRename"},"Name"),inp,err,
+      h("div",{class:"sheet-actions"},h("button",{class:"btn",type:"button",onclick:closeSheet},"Cancel"),
+        h("button",{class:"btn primary",type:"button",onclick:async()=>{
+          const v=inp.value.trim();if(!v){err.textContent="Give it a name.";return}
+          if(v===old){closeSheet();return}
+          if(state.businesses.some(x=>x.toLowerCase()===v.toLowerCase())){err.textContent="You already have that one.";return}
+          const moved=state.trips.filter(mine);
+          try{for(const t of moved){t.business=v;await store.saveTrip(t)}}catch(e){err.textContent="Couldn't save. Check your connection and try again.";return}
+          state.businesses=state.businesses.map(x=>x===old?v:x);saveSettings();closeSheet();pickBiz(v);toast("Renamed")}},"Save")));
+  });
+}
+function odoRow(yr,odTot){
+  const od=state.yearOdo[yr]||{},has=od.start!=null||od.end!=null;
+  return h("div",{class:"odorow"},
+    h("span",null,has?"Odometer "+(od.start??"—")+" → "+(od.end??"—")+(odTot?" · "+fmtKm(odTot)+" km driven in total":""):"Add your odometer at the start and end of "+yr+". The CRA asks for both."),
+    h("button",{class:"del",type:"button",onclick:()=>askOdo(yr)},has?"Edit":"Add"));
+}
+function askOdo(yr){
+  const od=state.yearOdo[yr]||{};
+  openSheet(b=>{
+    const a=h("input",{type:"number",inputmode:"decimal",id:"oyS",value:od.start??"",placeholder:"e.g. 182400"});
+    const z=h("input",{type:"number",inputmode:"decimal",id:"oyE",value:od.end??"",placeholder:"Fill in at year end"});
+    const err=h("div",{class:"err"});
+    b.append(h("h3",{id:"sheetTitle"},"Odometer for "+yr),
+      h("p",{class:"hint"},"Your car's reading at the start and end of the year. It's one car, so it's shared by every business."),
+      h("div",{class:"row2"},h("div",null,h("label",{class:"f",for:"oyS"},"Start of year"),a),h("div",null,h("label",{class:"f",for:"oyE"},"End of year"),z)),err,
+      h("div",{class:"sheet-actions"},h("button",{class:"btn",type:"button",onclick:closeSheet},"Cancel"),
+        h("button",{class:"btn primary",type:"button",onclick:()=>{
+          const s=a.value===""?null:parseFloat(a.value),e=z.value===""?null:parseFloat(z.value);
+          if(s!=null&&e!=null&&!(e>s)){err.textContent="The end-of-year reading must be larger than the start.";return}
+          state.yearOdo[yr]={start:s,end:e};saveSettings();closeSheet();renderAll();toast("Saved")}},"Save")));
+  });
+}
+function askEdit(t){
+  openSheet(b=>{
+    const date=h("input",{type:"date",id:"eDate",value:t.date});
+    const from=placeField("From",t.from,"eFrom"),to=placeField("To",t.to,"eTo");
+    const km=h("input",{type:"number",inputmode:"decimal",id:"eKm",value:t.km});
+    const pur=purposeField(t.purpose);
+    const bizSel=h("select",{id:"eBiz",class:"sel"});
+    for(const x of state.businesses){const o=h("option",{value:x},x);if(x===(t.business||state.businesses[0]))o.selected=true;bizSel.append(o)}
+    const err=h("div",{class:"err"});
+    b.append(h("h3",{id:"sheetTitle"},"Edit trip"),
+      h("label",{class:"f",for:"eDate"},"Date"),date,from.wrap,to.wrap,
+      h("label",{class:"f",for:"eKm"},"Distance (km)"),km,pur.wrap,
+      state.businesses.length>1?h("div",null,h("label",{class:"f",for:"eBiz"},"Business"),bizSel):null,err,
+      h("div",{class:"sheet-actions"},h("button",{class:"btn",type:"button",onclick:closeSheet},"Cancel"),
+        h("button",{class:"btn primary",type:"button",onclick:async()=>{
+          const k=parseFloat(km.value);
+          if(!date.value){err.textContent="Add the date.";return}
+          if(!(k>0)){err.textContent="Distance must be more than 0.";return}
+          if(!pur.get()){err.textContent="Pick a purpose.";return}
+          const u=Object.assign({},t,{date:date.value,from:from.input.value.trim(),to:to.input.value.trim(),km:Math.round(k*10)/10,purpose:pur.get(),
+            business:state.businesses.length>1?bizSel.value:(t.business||state.businesses[0])});
+          if(t.method==="odometer"&&u.km!==t.km){delete u.odoStart;delete u.odoEnd}
+          try{await store.saveTrip(u)}catch(e){err.textContent="Couldn't save. Check your connection and try again.";return}
+          state.trips=state.trips.map(x=>x.id===t.id?u:x);closeSheet();renderAll();toast("Trip updated")}},"Save changes")));
+  });
+}
+
+/* ---------- wiring ---------- */
+$("yearSel").addEventListener("change",e=>{state.year=e.target.value;renderAll()});
+$("mainBtn").addEventListener("click",()=>{if(trk)askEnd();else if(!state.biz)askBusiness(true);else askStart()});
+$("manualBtn").addEventListener("click",askManual);
+$("exportBtn").addEventListener("click",exportCsv);
+$("importBtn").addEventListener("click",askImport);
+
+renderAll();
+const live=restoreLive();
+if(live){beginTracking(live.startName,live);toast("Picked up your trip in progress")}
+(async()=>{
+  store=await initStore();
+  try{
+    const data=await store.load();
+    state.trips=data.trips||[];
+    if(data.settings){state.places=data.settings.places||[];if(data.settings.purposes&&data.settings.purposes.length)state.purposes=data.settings.purposes;
+      state.businesses=data.settings.businesses||[];state.yearOdo=data.settings.yearOdo||{}}
+    addPresetPlaces();
+    let saved=null;try{saved=localStorage.getItem("mileage-biz")}catch(e){}
+    state.biz=state.businesses.includes(saved)?saved:(state.businesses[0]||null);
+  }catch(e){toast("Couldn't load your trips. Check your connection and reload.")}
+  state.loaded=true;
+  if(!state.businesses.length)askBusiness(false);
+  $("foot").textContent=store.kind==="account"?"Trips are saved to your account.":"Trips are saved on this device only.";
+  renderAll();
+})();
+})();
+</script>
+</body>
+</html>
